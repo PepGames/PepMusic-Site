@@ -131,12 +131,12 @@ function verifiedTrack({ soundCloudSlug, spotify, appleMusic, youtubeId, ...trac
   };
 }
 
-function songCredits(beatProducer: string, mixingAndMastering: string, additionalLyrics?: string): Credit[] {
+function songCredits(beatProducer: string | string[], mixingAndMastering: string | string[], additionalLyrics?: string): Credit[] {
   return [
     { role: "Lyrics", name: "Pep" },
     ...(additionalLyrics ? [{ role: "Additional lyrics", name: additionalLyrics }] : []),
-    { role: "Beat production", name: beatProducer },
-    { role: "Mixing & mastering", name: mixingAndMastering },
+    ...[beatProducer].flat().map(name => ({ role: "Beat production", name })),
+    ...[mixingAndMastering].flat().map(name => ({ role: "Mixing & mastering", name })),
   ];
 }
 
@@ -149,13 +149,18 @@ const growthPlatforms: PlatformDestination[] = [
   { platform: "YouTube Music", status: "coming-soon" },
 ];
 
-function growthTrack(slug: string, title: string, producer: string, guest?: string): Track {
+function growthTrack(
+  slug: string,
+  title: string,
+  producer: string | string[],
+  { guest, mixingAndMastering = "Full Tilt Productions" }: { guest?: string; mixingAndMastering?: string | string[] } = {},
+): Track {
   return {
     slug, title,
     releaseDate: growthReleaseDate,
     lyricsFile: `growth/${slug}.txt`,
     featuredArtists: guest ? [guest] : undefined,
-    credits: songCredits(producer, "Full Tilt Productions", guest),
+    credits: songCredits(producer, mixingAndMastering, guest),
   };
 }
 
@@ -184,10 +189,10 @@ export const catalog: CatalogItem[] = [
       growthTrack("wambam", "WamBam", "Ioannis"),
       growthTrack("timepiece", "Timepiece", "Ioannis"),
       growthTrack("tale-or-maid", "Tale or Maid", "CJTheSmoke"),
-      growthTrack("hml", "HML", "Ioannis"),
+      growthTrack("hml", "HML", ["Ioannis", "Pep"], { mixingAndMastering: ["Full Tilt Productions", "Pep"] }),
       growthTrack("shoot-me-down", "Shoot Me Down", "Ioannis"),
       growthTrack("had-enough", "Had Enough", "Pep"),
-      growthTrack("luck", "Luck", "Ioannis", "Matty Schreff"),
+      growthTrack("luck", "Luck", "Ioannis", { guest: "Matty Schreff" }),
       growthTrack("much-to-lose", "Much to Lose", "Ioannis"),
       growthTrack("goat", "G.O.A.T.", "Ioannis"),
     ],

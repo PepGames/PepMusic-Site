@@ -229,6 +229,18 @@ test("places complete song credits after lyrics and keeps album pages uncluttere
   assert.match(work, />Pep</);
 });
 
+test("HML credits both producers and both mixing and mastering contributors on separate lines", async () => {
+  const page = await html("growth/hml/index.html");
+  const rows = Array.from(page.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g), ([, role, name]) => [visibleText(role), name]);
+  assert.deepEqual(rows, [
+    ["Lyrics", "Pep"],
+    ["Beat production", "Ioannis"],
+    ["Beat production", "Pep"],
+    ["Mixing & mastering", "Full Tilt Productions"],
+    ["Mixing & mastering", "Pep"],
+  ]);
+});
+
 test("public lyric data contains only the 43 approved files", async () => {
   const lyricRoot = new URL("../data/lyrics/", import.meta.url);
   const groups = await readdir(lyricRoot);
