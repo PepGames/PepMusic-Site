@@ -101,19 +101,24 @@ a:hover, button:hover { text-decoration: underline; text-underline-offset: .22em
 .listening-links a:hover, .song-video-external:hover { text-decoration-color: currentColor; }
 .platform-icon { flex: none; width: 24px; height: 24px; }
 
-/* Keep the four services in two aligned rows in cover columns and on phones. */
+/* Stack each mark above its label when three services need a narrower row. */
 .tl-record, .tl-reading-info, .tl-lyric-excerpt figure, .home-profiles, .listening {
   container-type: inline-size;
 }
-@container (max-width: 34rem) {
-  .home-profiles nav, .listening-links:has(> a:nth-child(4)) {
+@container (max-width: 26rem) {
+  .home-profiles nav, .listening-links:has(> a:nth-child(3)), .tl-record .tl-pending ul {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, max-content));
-    column-gap: 1rem;
+    grid-template-columns: repeat(3, minmax(0, max-content));
+    column-gap: clamp(.7rem, 5cqi, 1.5rem);
   }
-}
-@container (max-width: 17rem) {
-  .home-profiles nav, .listening-links:has(> a:nth-child(4)) { grid-template-columns: 1fr; }
+  .treeline-home .home-profiles nav a, .listening-links:has(> a:nth-child(3)) a, .tl-record .tl-pending li {
+    flex-direction: column;
+    text-align: center;
+    gap: .3rem;
+    padding-block: .4rem;
+    font-size: .85rem;
+    overflow-wrap: anywhere;
+  }
 }
 
 .network-footer {

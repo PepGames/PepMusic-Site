@@ -5,7 +5,7 @@ import { formatKind, publicCatalog } from "@/data/catalog";
 
 export const metadata: Metadata = {
   title: "Music Archive | PepMusic",
-  description: "Explore Pep's albums, mixtapes, EPs, and singles across Spotify, Apple Music, YouTube Music, and SoundCloud.",
+  description: "Explore Pep's albums, mixtapes, EPs, and singles by year. Find lyrics, credits, and listening links.",
   alternates: { canonical: "/archive" },
   openGraph: {
     title: "Music Archive | PepMusic",

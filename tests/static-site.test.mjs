@@ -3,6 +3,7 @@ import { access, readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 
 const root = new URL("../out/", import.meta.url);
+const platforms = { Spotify: "open.spotify.com", "Apple Music": "music.apple.com", "YouTube Music": "music.youtube.com" };
 const publicSlugs = ["growth", "lift-off", "the-descent", "two-halves-and-two-paths", "achievement", "mistakes", "gho5t", "fumble"];
 const hiddenSlugs = ["done", "jaded", "gh05t", "fumble-remix", "work", "my-crew", "how-u-feel-snippet"];
 const growthTracks = ["light", "wambam", "timepiece", "tale-or-maid", "hml", "shoot-me-down", "had-enough", "luck", "much-to-lose", "goat"];
@@ -28,40 +29,46 @@ const albumLyrics = Object.entries(lyricRoutes).flatMap(([release, tracks]) =>
   Object.entries(tracks).map(([track, file]) => [`${release}/${track}`, file]),
 );
 const singleLyrics = { achievement: "singles/achievement.txt", mistakes: "singles/mistakes.txt", gho5t: "singles/gho5t.txt", fumble: "singles/fumble.txt" };
-const trackRecords = {
-  "lift-off/interstellar": ["2017-05-04", "interstellar"],
-  "lift-off/keep-your-head-up": ["2017-05-03", "keep-your-head-up"],
-  "lift-off/unapproachable": ["2017-05-04", "unapproachable"],
-  "lift-off/the-best": ["2017-05-04", "the-best-feat-suicide-kent"],
-  "lift-off/soothe-my-soul": ["2017-05-03", "soothe-my-soul"],
-  "lift-off/dreams": ["2017-05-03", "dreams-1"],
-  "lift-off/no-pressure": ["2017-05-03", "no-pressure-1"],
-  "lift-off/take-me-away": ["2017-05-03", "take-me-away"],
-  "lift-off/the-fool": ["2017-05-03", "the-fool"],
-  "lift-off/alone": ["2017-05-04", "alone-prod-airavata"],
-  "lift-off/phenomenon": ["2017-05-03", "phenomenon-1"],
-  "lift-off/me": ["2017-05-03", "me-prod-airavata"],
-  "lift-off/circles": ["2017-05-03", "circles-feat-suicide-kent"],
-  "the-descent/i-will-rejoice": ["2017-12-24", "i-will-rejoice"],
-  "the-descent/i-know": ["2017-12-25", "i-know"],
-  "the-descent/product-of-everything": ["2017-12-25", "product-of-everything"],
-  "the-descent/diamonds": ["2017-11-28", "diamonds"],
-  "the-descent/bandsonit": ["2017-12-24", "bandsonit"],
-  "the-descent/fuck-everybody": ["2017-12-24", "fuck-everybody"],
-  "the-descent/my-turn": ["2017-12-24", "my-turn"],
-  "the-descent/missed-opportunities": ["2017-12-24", "missed-opportunities"],
-  "the-descent/the-struggle": ["2017-12-24", "the-struggle"],
-  "the-descent/gone": ["2017-12-25", "gone"],
-  "two-halves-and-two-paths/work": ["2018-06-27", "work"],
-  "two-halves-and-two-paths/my-crew": ["2018-06-27", "my-crew"],
-  "two-halves-and-two-paths/until-i-die": ["2018-06-27", "until-i-die"],
-  "two-halves-and-two-paths/prayers": ["2018-06-27", "prayers"],
-  "two-halves-and-two-paths/devils-love-song": ["2018-06-27", "devils-love-song"],
-  "two-halves-and-two-paths/rock-bottom": ["2018-06-28", "rock-bottom"],
+const archiveTrackDates = {
+  "lift-off/interstellar": "2017-05-04",
+  "lift-off/keep-your-head-up": "2017-05-03",
+  "lift-off/unapproachable": "2017-05-04",
+  "lift-off/the-best": "2017-05-04",
+  "lift-off/soothe-my-soul": "2017-05-03",
+  "lift-off/dreams": "2017-05-03",
+  "lift-off/no-pressure": "2017-05-03",
+  "lift-off/take-me-away": "2017-05-03",
+  "lift-off/the-fool": "2017-05-03",
+  "lift-off/alone": "2017-05-04",
+  "lift-off/phenomenon": "2017-05-03",
+  "lift-off/me": "2017-05-03",
+  "lift-off/circles": "2017-05-03",
+  "the-descent/i-will-rejoice": "2017-12-24",
+  "the-descent/i-know": "2017-12-25",
+  "the-descent/product-of-everything": "2017-12-25",
+  "the-descent/diamonds": "2017-11-28",
+  "the-descent/bandsonit": "2017-12-24",
+  "the-descent/fuck-everybody": "2017-12-24",
+  "the-descent/my-turn": "2017-12-24",
+  "the-descent/missed-opportunities": "2017-12-24",
+  "the-descent/the-struggle": "2017-12-24",
+  "the-descent/gone": "2017-12-25",
+  "two-halves-and-two-paths/work": "2018-06-27",
+  "two-halves-and-two-paths/my-crew": "2018-06-27",
+  "two-halves-and-two-paths/until-i-die": "2018-06-27",
+  "two-halves-and-two-paths/prayers": "2018-06-27",
+  "two-halves-and-two-paths/devils-love-song": "2018-06-27",
+  "two-halves-and-two-paths/rock-bottom": "2018-06-28",
 };
 
 async function html(path) {
   return readFile(new URL(path, root), "utf8");
+}
+
+function checkListeningLinks(page, route) {
+  for (const [name, host] of Object.entries(platforms)) {
+    assert.ok(page.includes(`href="https://${host}/`), `${route} is missing its ${name} destination`);
+  }
 }
 
 test("exports every approved release and legal route", async () => {
@@ -103,7 +110,7 @@ test("archive lists every released public entry and labels Growth as upcoming", 
   const page = await html("archive/index.html");
   for (const slug of publicSlugs.filter((slug) => slug !== "growth")) assert.match(page, new RegExp(`href=["']/${slug}`));
   assert.match(page, /<h3>Upcoming<\/h3>[\s\S]*?href=["']\/growth\/?["']/);
-  for (const platform of ["Spotify", "Apple Music", "YouTube Music", "SoundCloud"]) assert.match(page, new RegExp(platform));
+  checkListeningLinks(page, "archive");
 });
 
 test("announces Growth and links to all ten approved songs in album order", async () => {
@@ -122,28 +129,25 @@ test("announces Growth and links to all ten approved songs in album order", asyn
 
 test("Growth listening destinations are pending while its lyrics are public", async () => {
   const page = await html("growth/index.html");
-  for (const platform of ["Spotify", "Apple Music", "YouTube Music", "SoundCloud"]) {
-    assert.match(page, new RegExp(platform));
-  }
   const pending = page.match(/<ul aria-labelledby="pending-title">([\s\S]*?)<\/ul>/)?.[1] ?? "";
-  assert.equal(pending.match(/<li>/g)?.length, 4);
+  assert.deepEqual(Array.from(pending.matchAll(/<li>([\s\S]*?)<\/li>/g), ([, item]) => visibleText(item).trim()), Object.keys(platforms));
   assert.doesNotMatch(pending, /<(?:a|button)\b/);
   assert.match(page, /Listening links coming soon/);
   for (const route of ["growth", ...growthTracks.map((slug) => `growth/${slug}`)]) {
     const markup = await html(`${route}/index.html`);
-    assert.ok(!/href="https:\/\/(?:open\.spotify|music\.apple|music\.youtube|www\.youtube|soundcloud)\.com\//.test(markup), `${route} has a listening destination before release`);
+    assert.ok(!/href="https:\/\/(?:open\.spotify|music\.apple|music\.youtube|www\.youtube)\.com\//.test(markup), `${route} has a listening destination before release`);
     assert.doesNotMatch(markup.split("</head>")[0], /released December 24, 2026|Coming 2026/i);
   }
 });
 
 test("publishes complete artist and release destinations without tracking parameters", async () => {
   const home = await html("index.html");
-  for (const destination of ["open.spotify.com/artist/", "music.apple.com/us/artist/", "music.youtube.com/channel/", "soundcloud.com/pepmusicuniverse"]) {
-    assert.match(home, new RegExp(destination.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  for (const destination of ["open.spotify.com/artist/", "music.apple.com/us/artist/", "music.youtube.com/channel/"]) {
+    assert.ok(home.includes(`href="https://${destination}`), `Missing profile on ${destination}`);
   }
   for (const slug of ["the-descent", "two-halves-and-two-paths", ...Object.keys(singleLyrics)]) {
     const page = await html(`${slug}/index.html`);
-    for (const platform of ["Spotify", "Apple Music", "YouTube Music", "SoundCloud"]) assert.match(page, new RegExp(platform));
+    checkListeningLinks(page, slug);
     assert.doesNotMatch(page, /[?&]si=/);
   }
 });
@@ -154,7 +158,7 @@ test("platform links pair readable labels with local, decorative icons", async (
     "soundcloud.com": "soundcloud", "www.youtube.com": "youtube",
   };
   const seen = new Set();
-  for (const route of ["index.html", "archive/index.html", "lyrics/index.html", "two-halves-and-two-paths/index.html", "two-halves-and-two-paths/work/index.html"]) {
+  for (const route of ["index.html", "archive/index.html", "lyrics/index.html", "lift-off/index.html", "lift-off/alone/index.html", "two-halves-and-two-paths/index.html", "two-halves-and-two-paths/work/index.html"]) {
     const page = await html(route);
     for (const [link, host] of page.matchAll(/<a [^>]*href="https:\/\/([^/"]+)[^>]*>[\s\S]*?<\/a>/g)) {
       const icon = icons[host];
@@ -233,18 +237,16 @@ test("public lyric data contains only the 43 approved files", async () => {
   assert.deepEqual(files.flat().sort(), [...Object.values(singleLyrics), ...Object.values(lyricRoutes).flatMap(Object.values)].sort());
 });
 
-test("publishes exact track dates and canonical song destinations", async () => {
-  assert.equal(Object.keys(trackRecords).length, 29);
-  for (const [route, [releaseDate, soundCloudSlug]] of Object.entries(trackRecords)) {
+test("preserves exact historical track dates and available song destinations", async () => {
+  assert.equal(Object.keys(archiveTrackDates).length, 29);
+  for (const [route, releaseDate] of Object.entries(archiveTrackDates)) {
     const page = await html(`${route}/index.html`);
     const formattedDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${releaseDate}T00:00:00Z`));
     assert.match(page, new RegExp(formattedDate), `${route} is missing its exact release date`);
-    assert.match(page, new RegExp(`https://soundcloud.com/pepmusicuniverse/${soundCloudSlug}`), `${route} is missing its canonical SoundCloud destination`);
     if (route.startsWith("lift-off/")) {
-      assert.doesNotMatch(page, /Open on YouTube/);
-      assert.doesNotMatch(page, /Spotify/);
+      assert.doesNotMatch(page, /Open on YouTube|Spotify|Apple Music|YouTube Music/);
     } else {
-      for (const platform of ["Spotify", "Apple Music", "YouTube Music", "SoundCloud"]) assert.match(page, new RegExp(platform));
+      checkListeningLinks(page, route);
       assert.match(page, /Open on YouTube/);
       assert.match(page, /Play .* by Pep/);
       assert.doesNotMatch(page, /youtube-nocookie\.com\/embed/);
@@ -266,10 +268,30 @@ test("uses exact public single descriptions without archive filler", async () =>
   }
 });
 
-test("contains no legacy SoundCloud profile URLs", async () => {
-  const pages = ["index.html", "archive/index.html", ...publicSlugs.map((slug) => `${slug}/index.html`), ...Object.keys(trackRecords).map((route) => `${route}/index.html`)];
-  for (const pagePath of pages) assert.doesNotMatch(await html(pagePath), /soundcloud\.com\/joshuapepoli/);
-  assert.doesNotMatch(await readFile(new URL("../data/catalog.ts", import.meta.url), "utf8"), /soundcloud\.com\/joshuapepoli/);
+test("only Lift Off keeps its SoundCloud album and 14 track links", async () => {
+  const profile = "https://soundcloud.com/pepmusicuniverse/";
+  const tracks = {
+    interstellar: "interstellar", "keep-your-head-up": "keep-your-head-up", unapproachable: "unapproachable",
+    "the-best": "the-best-feat-suicide-kent", "soothe-my-soul": "soothe-my-soul", dreams: "dreams-1",
+    "no-pressure": "no-pressure-1", "take-me-away": "take-me-away", "the-fool": "the-fool",
+    alone: "alone-prod-airavata", phenomenon: "phenomenon-1", me: "me-prod-airavata", circles: "circles-feat-suicide-kent",
+  };
+  const expected = {
+    "archive/index.html": [profile + "sets/lift-off"],
+    "lyrics/index.html": [profile + tracks.alone],
+    // May is a bonus track without a separate lyric page.
+    "lift-off/index.html": [profile + "sets/lift-off", profile + "may-bonus-track"],
+  };
+  for (const [slug, track] of Object.entries(tracks)) expected[`lift-off/${slug}/index.html`] = [profile + track];
+  const actual = {};
+  for (const path of await readdir(root, { recursive: true })) {
+    if (!path.endsWith(".html")) continue;
+    const file = path.replaceAll("\\", "/");
+    const links = Array.from((await html(file)).matchAll(/<a\b[^>]*href="([^"]+)"/g), ([, href]) => href);
+    const soundCloud = links.filter((href) => /soundcloud\.com|snd\.sc\//i.test(href));
+    if (soundCloud.length) actual[file] = soundCloud;
+  }
+  assert.deepEqual(actual, expected);
 });
 
 test("publishes page-specific canonicals and keeps 404s out of search", async () => {
