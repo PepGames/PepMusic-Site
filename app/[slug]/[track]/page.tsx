@@ -20,7 +20,8 @@ export async function generateMetadata({ params }: TrackPageProps): Promise<Meta
   const date = track.releaseDate
     ? new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${track.releaseDate}T00:00:00Z`))
     : undefined;
-  const description = track.description ?? `Read the official lyrics to ${track.title} by Pep, from ${release.title}${date ? `, released ${date}` : ""}.`;
+  const timing = release.status === "upcoming" ? "coming" : "released";
+  const description = track.description ?? `Read the official lyrics to ${track.title} by Pep, from ${release.title}${date ? `, ${timing} ${date}` : ""}.`;
   const url = `/${release.slug}/${track.slug}`;
   return {
     title,

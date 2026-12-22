@@ -45,6 +45,15 @@
 .tl-record-meta { color: var(--muted); font: 400 .86rem/1.45 var(--sans); }
 .tl-platforms { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; }
 .tl-year-list .tl-platforms { justify-content: flex-end; }
+@media (max-width: 45rem), (min-width: 60.01rem) and (max-width: 100rem) {
+  .tl-year-list .tl-platforms:has(> a:nth-child(4)) {
+    display: grid; grid-template-columns: repeat(2, minmax(0,max-content));
+  }
+}
+@media (min-width: 45.01rem) and (max-width: 60rem) {
+  .tl-year-list li { grid-template-columns: minmax(0,1fr) auto; }
+  .tl-year-list .tl-platforms { grid-column: 1/-1; justify-content: start; }
+}
 .tl-platforms a { text-decoration-color: var(--release-accent); }
 .tl-year-return { margin: .6rem var(--page-gutter); color: var(--muted); }
 .tl-release-spread { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); align-items: start; gap: clamp(2rem,5vw,6.5rem); margin: 0 var(--page-gutter) 3rem; }
@@ -53,10 +62,18 @@
 .tl-record .tl-record-meta { margin: 0; }
 .tl-record-cover { width: min(100%,18rem); height: auto; aspect-ratio: 1; }
 .tl-record .tl-platforms, .tl-pending { margin-top: .7rem; }
-.tl-pending { font-family: var(--sans); }
-.tl-pending p { font-weight: 600; margin: .3rem 0; }
-.tl-pending span { display: block; font-size: .92rem; line-height: 1.6; }
-.tl-pending small { color: var(--muted); }
+.tl-pending { color: var(--muted); font: .92rem/1.45 var(--sans); }
+.tl-pending p { font-weight: 600; margin: .3rem 0 .7rem; }
+.tl-pending ul {
+  display: grid; grid-template-columns: repeat(2, minmax(0,max-content)); gap: .75rem 1rem;
+  list-style: none; padding: 0; margin: 0;
+}
+.tl-pending li { display: flex; align-items: center; gap: .45rem; }
+.tl-pending img { opacity: .65; }
+@container (max-width: 17rem) {
+  .tl-pending ul { grid-template-columns: 1fr; }
+}
+.tl-tracks { scroll-margin-top: 1.5rem; }
 .tl-tracks h2, .tl-release-notes h2 { margin: 0 0 .8rem; font: 400 clamp(1.55rem,2.4vw,2.6rem)/1.1 var(--serif); letter-spacing: -.045em; }
 .tl-tracks ol { counter-reset: track; }
 .tl-tracks li { display: flex; align-items: baseline; gap: .7rem; min-height: 44px; border-top: 1px solid var(--line); counter-increment: track; }

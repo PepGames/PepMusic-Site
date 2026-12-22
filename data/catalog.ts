@@ -144,10 +144,23 @@ function songCredits(beatProducer: string, mixingAndMastering: string, additiona
 
 const pepLyricsCredit: Credit[] = [{ role: "Lyrics", name: "Pep" }];
 
-const growthPlatforms: PlatformDestination[] = platformNames.map((platform) => ({
-  platform,
-  status: "coming-soon",
-}));
+const growthReleaseDate = "2026-12-24";
+const growthPlatforms: PlatformDestination[] = [
+  { platform: "Spotify", status: "coming-soon" },
+  { platform: "Apple Music", status: "coming-soon" },
+  { platform: "YouTube Music", status: "coming-soon" },
+  { platform: "SoundCloud", status: "coming-soon" },
+];
+
+function growthTrack(slug: string, title: string, producer: string, guest?: string): Track {
+  return {
+    slug, title,
+    releaseDate: growthReleaseDate,
+    lyricsFile: `growth/${slug}.txt`,
+    featuredArtists: guest ? [guest] : undefined,
+    credits: songCredits(producer, "Full Tilt Productions", guest),
+  };
+}
 
 export const catalog: CatalogItem[] = [
   {
@@ -158,6 +171,7 @@ export const catalog: CatalogItem[] = [
     visibility: "public",
     status: "upcoming",
     year: 2026,
+    releaseDate: growthReleaseDate,
     artwork: "/assets/releases/growth/cover.webp",
     artworkAlt: "Growth album artwork: a vivid green tree standing in a snowy blue forest",
     theme: "growth",
@@ -169,22 +183,22 @@ export const catalog: CatalogItem[] = [
       "END “FINAL MESSAGE”...",
     ],
     tracks: [
-      { slug: "light", title: "Light", credits: songCredits("Ioannis", "Full Tilt Productions") },
-      { slug: "wambam", title: "WamBam", credits: songCredits("Ioannis", "Full Tilt Productions") },
-      { slug: "timepiece", title: "Timepiece", credits: songCredits("Ioannis", "Full Tilt Productions") },
-      { slug: "tale-or-maid", title: "Tale or Maid", credits: songCredits("CJTheSmoke", "Full Tilt Productions") },
-      { slug: "hml", title: "HML", credits: songCredits("Ioannis", "Full Tilt Productions") },
-      { slug: "shoot-me-down", title: "Shoot Me Down", credits: songCredits("Ioannis", "Full Tilt Productions") },
-      { slug: "had-enough", title: "Had Enough", credits: songCredits("Pep", "Full Tilt Productions") },
-      { slug: "luck", title: "Luck", featuredArtists: ["Matty Schreff"], credits: songCredits("Ioannis", "Full Tilt Productions", "Matty Schreff") },
-      { slug: "much-to-lose", title: "Much to Lose", credits: songCredits("Ioannis", "Full Tilt Productions") },
-      { slug: "goat", title: "G.O.A.T.", credits: songCredits("Ioannis", "Full Tilt Productions") },
+      growthTrack("light", "Light", "Ioannis"),
+      growthTrack("wambam", "WamBam", "Ioannis"),
+      growthTrack("timepiece", "Timepiece", "Ioannis"),
+      growthTrack("tale-or-maid", "Tale or Maid", "CJTheSmoke"),
+      growthTrack("hml", "HML", "Ioannis"),
+      growthTrack("shoot-me-down", "Shoot Me Down", "Ioannis"),
+      growthTrack("had-enough", "Had Enough", "Pep"),
+      growthTrack("luck", "Luck", "Ioannis", "Matty Schreff"),
+      growthTrack("much-to-lose", "Much to Lose", "Ioannis"),
+      growthTrack("goat", "G.O.A.T.", "Ioannis"),
     ],
     platforms: growthPlatforms,
     sources: [
       {
         provider: "owner",
-        note: "Pep confirmed Growth as an upcoming 2026 album; no specific release date is confirmed.",
+        note: "Pep confirmed December 24, 2026 and approved all ten lyrics for publication on December 22, 2026.",
       },
     ],
     featured: true,
@@ -601,6 +615,9 @@ export const publicCatalog = catalog
   .sort((a, b) => a.catalogOrder - b.catalogOrder);
 
 export const publicProjects = publicCatalog.filter((item) => item.kind === "album" || item.kind === "ep");
+export const growth = publicProjects.find((item) => item.slug === "growth")!;
+export const growthDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" })
+  .format(new Date(growthReleaseDate));
 export const publicSingles = publicCatalog.filter((item) => item.kind === "single");
 export const archiveCatalog = publicCatalog.filter((item) => item.status === "archive");
 export const publicLyricTracks = publicCatalog.flatMap((release) =>

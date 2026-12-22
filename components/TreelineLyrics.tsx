@@ -18,6 +18,9 @@ export default function TreelineLyrics({ release, track }: ReaderProps) {
   const neighborRoot = track ? `/${release.slug}/` : "/";
   const date = song.releaseDate && new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" })
     .format(new Date(`${song.releaseDate}T00:00:00Z`));
+  const upcoming = release.status === "upcoming";
+  const showAlbumLinks = track && !track.platforms?.some(item => item.status === "live")
+    && release.platforms.some(item => item.status === "live");
 
   return (
     <main className="tl-lyric-reader" data-release={release.slug}>
@@ -29,10 +32,16 @@ export default function TreelineLyrics({ release, track }: ReaderProps) {
             <p className="tl-reader-origin"><Link href={albumHref}>{track ? release.title : "Single"}</Link> <span>{release.year}</span></p>
             <h1 id="track-title">{song.title}</h1>
             {track?.featuredArtists?.length ? <p className="tl-featuring">Featuring {track.featuredArtists.join(", ")}</p> : null}
-            <ListeningLinks title={song.title} destinations={song.platforms ?? []} className="tl-listen" />
+            {upcoming && date && <p className="tl-featuring">Coming <time dateTime={song.releaseDate}>{date}</time></p>}
+            {showAlbumLinks ? (
+              <>
+                <p className="tl-featuring">Listen to the album</p>
+                <ListeningLinks title={release.title} destinations={release.platforms} className="tl-listen" />
+              </>
+            ) : <ListeningLinks title={song.title} destinations={song.platforms ?? []} className="tl-listen" />}
             <details className="tl-record-info">
               <summary>Recording details</summary>
-              <p>{release.artist}{date && <> · <time dateTime={song.releaseDate}>{date}</time></>}</p>
+              <p>{release.artist}{!upcoming && date && <> · <time dateTime={song.releaseDate}>{date}</time></>}</p>
               {song.description && <p>{song.description}</p>}
               {song.credits?.length ? <a href="#song-credits-title">Song credits</a> : null}
             </details>

@@ -5,6 +5,9 @@
   font: 400 1.25rem/1.2 var(--serif); letter-spacing: -.035em;
 }
 .tl-lyric-running a { padding-block: .75rem; }
+.tl-songbook .tl-lyric-running { flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.tl-lyric-running h1 { font: inherit; }
+.tl-songbook .tl-lyric-running a { font: 600 .96rem/1.4 var(--sans); gap: .45rem; }
 .tl-songbook-choices {
   display: flex; align-items: center; flex-wrap: wrap;
   min-width: 0; margin: 0; padding: 0 0 1rem;

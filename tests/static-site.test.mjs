@@ -5,7 +5,9 @@ import test from "node:test";
 const root = new URL("../out/", import.meta.url);
 const publicSlugs = ["growth", "lift-off", "the-descent", "two-halves-and-two-paths", "achievement", "mistakes", "gho5t", "fumble"];
 const hiddenSlugs = ["done", "jaded", "gh05t", "fumble-remix", "work", "my-crew", "how-u-feel-snippet"];
+const growthTracks = ["light", "wambam", "timepiece", "tale-or-maid", "hml", "shoot-me-down", "had-enough", "luck", "much-to-lose", "goat"];
 const lyricRoutes = {
+  growth: Object.fromEntries(growthTracks.map((slug) => [slug, `growth/${slug}.txt`])),
   "lift-off": {
     interstellar: "liftoff/interstellar.txt", "keep-your-head-up": "liftoff/keepyourheadup.txt", unapproachable: "liftoff/unapproachable.txt",
     "the-best": "liftoff/thebest.txt", "soothe-my-soul": "liftoff/soothemysoul.txt", dreams: "liftoff/dreams.txt", "no-pressure": "liftoff/nopressure.txt",
@@ -22,6 +24,9 @@ const lyricRoutes = {
     "devils-love-song": "twohalves/devilslovesong.txt", "rock-bottom": "twohalves/rockbottom.txt",
   },
 };
+const albumLyrics = Object.entries(lyricRoutes).flatMap(([release, tracks]) =>
+  Object.entries(tracks).map(([track, file]) => [`${release}/${track}`, file]),
+);
 const singleLyrics = { achievement: "singles/achievement.txt", mistakes: "singles/mistakes.txt", gho5t: "singles/gho5t.txt", fumble: "singles/fumble.txt" };
 const trackRecords = {
   "lift-off/interstellar": ["2017-05-04", "interstellar"],
@@ -68,15 +73,17 @@ test("exports every approved release and legal route", async () => {
   await access(new URL("404.html", root));
 });
 
-test("exports all 29 approved album-track lyric routes", async () => {
-  const routes = Object.entries(lyricRoutes).flatMap(([release, tracks]) => Object.keys(tracks).map((track) => `${release}/${track}/index.html`));
-  assert.equal(routes.length, 29);
-  await Promise.all(routes.map((route) => access(new URL(route, root))));
-});
-
-test("does not export hidden-review tracks", async () => {
+test("exports and indexes all 39 approved album tracks and excludes hidden routes", async () => {
+  assert.equal(albumLyrics.length, 39);
+  const sitemap = await html("sitemap.xml");
+  const paths = new Set(Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), ([, url]) => new URL(url).pathname.replace(/\/$/, "")));
+  for (const [route] of albumLyrics) {
+    await access(new URL(`${route}/index.html`, root));
+    assert.ok(paths.has(`/${route}`), `Missing sitemap entry for ${route}`);
+  }
   for (const slug of hiddenSlugs) {
     await assert.rejects(access(new URL(`${slug}/index.html`, root)));
+    assert.ok(!paths.has(`/${slug}`), `Unexpected sitemap entry for ${slug}`);
   }
 });
 
@@ -99,14 +106,34 @@ test("archive lists every released public entry and labels Growth as upcoming", 
   for (const platform of ["Spotify", "Apple Music", "YouTube Music", "SoundCloud"]) assert.match(page, new RegExp(platform));
 });
 
-test("Growth destinations are non-interactive and clearly pending", async () => {
+test("announces Growth and links to all ten approved songs in album order", async () => {
+  const home = await html("index.html");
+  const album = await html("growth/index.html");
+  for (const page of [home, album]) {
+    const main = page.match(/<main\b[\s\S]*?<\/main>/)?.[0] ?? "";
+    assert.match(main, /December 24, 2026/);
+    assert.doesNotMatch(page, /Coming 2026/i);
+    const links = main.matchAll(/<a [^>]*href="\/growth\/([^/#"]+)\/?"/g);
+    assert.deepEqual(Array.from(links, ([, slug]) => slug), growthTracks);
+  }
+  assert.match(album, /id="tracks"/);
+  for (const page of [home, await html("lyrics/index.html")]) assert.match(page, /href="\/growth\/?#tracks"/);
+});
+
+test("Growth listening destinations are pending while its lyrics are public", async () => {
   const page = await html("growth/index.html");
   for (const platform of ["Spotify", "Apple Music", "YouTube Music", "SoundCloud"]) {
     assert.match(page, new RegExp(platform));
   }
-  assert.match(page, /aria-disabled="true"/);
-  assert.match(page, /Coming soon/);
-  assert.doesNotMatch(page, /href="[^"]*spotify/i);
+  const pending = page.match(/<ul aria-labelledby="pending-title">([\s\S]*?)<\/ul>/)?.[1] ?? "";
+  assert.equal(pending.match(/<li>/g)?.length, 4);
+  assert.doesNotMatch(pending, /<(?:a|button)\b/);
+  assert.match(page, /Listening links coming soon/);
+  for (const route of ["growth", ...growthTracks.map((slug) => `growth/${slug}`)]) {
+    const markup = await html(`${route}/index.html`);
+    assert.ok(!/href="https:\/\/(?:open\.spotify|music\.apple|music\.youtube|www\.youtube|soundcloud)\.com\//.test(markup), `${route} has a listening destination before release`);
+    assert.doesNotMatch(markup.split("</head>")[0], /released December 24, 2026|Coming 2026/i);
+  }
 });
 
 test("publishes complete artist and release destinations without tracking parameters", async () => {
@@ -121,6 +148,30 @@ test("publishes complete artist and release destinations without tracking parame
   }
 });
 
+test("platform links pair readable labels with local, decorative icons", async () => {
+  const icons = {
+    "open.spotify.com": "spotify", "music.apple.com": "applemusic", "music.youtube.com": "youtubemusic",
+    "soundcloud.com": "soundcloud", "www.youtube.com": "youtube",
+  };
+  const seen = new Set();
+  for (const route of ["index.html", "archive/index.html", "lyrics/index.html", "two-halves-and-two-paths/index.html", "two-halves-and-two-paths/work/index.html"]) {
+    const page = await html(route);
+    for (const [link, host] of page.matchAll(/<a [^>]*href="https:\/\/([^/"]+)[^>]*>[\s\S]*?<\/a>/g)) {
+      const icon = icons[host];
+      if (!icon) continue;
+      seen.add(icon);
+      const image = link.match(/<img [^>]*>/)?.[0] ?? "";
+      assert.ok(image.includes(`src="/assets/platforms/${icon}.svg"`), `${route} needs the ${icon} icon`);
+      assert.match(image, /alt=""/);
+      assert.match(image, /width="\d+"/);
+      assert.match(image, /height="\d+"/);
+      assert.ok(visibleText(link).trim(), `${route} needs a visible ${icon} label`);
+    }
+  }
+  assert.deepEqual(seen, new Set(Object.values(icons)));
+  for (const icon of seen) await access(new URL(`assets/platforms/${icon}.svg`, root));
+});
+
 function visibleText(markup) {
   return markup
     .replace(/<br\s*\/?\s*>/gi, "\n")
@@ -129,26 +180,19 @@ function visibleText(markup) {
     .replaceAll("&amp;", "&").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#x27;", "'");
 }
 
-test("renders every approved lyric file without dropping or reordering lines", async () => {
-  const pairs = [
-    ...Object.entries(lyricRoutes).flatMap(([release, tracks]) => Object.entries(tracks).map(([track, file]) => [`${release}/${track}/index.html`, file])),
-    ...Object.entries(singleLyrics).map(([slug, file]) => [`${slug}/index.html`, file]),
-  ];
-  assert.equal(pairs.length, 33);
+test("renders the exact lines and stanzas of all 43 approved lyric files", async () => {
+  const pairs = [...albumLyrics, ...Object.entries(singleLyrics)];
+  assert.equal(pairs.length, 43);
   for (const [route, file] of pairs) {
     const source = (await readFile(new URL(`../data/lyrics/${file}`, import.meta.url), "utf8")).replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").trimEnd();
-    const rendered = visibleText(await html(route));
-    let cursor = 0;
-    for (const line of source.split("\n").filter(Boolean)) {
-      const position = rendered.indexOf(line, cursor);
-      assert.notEqual(position, -1, `${route} is missing or reorders lyric line: ${line}`);
-      cursor = position + line.length;
-    }
+    const page = await html(`${route}/index.html`);
+    const copy = page.match(/<div class="lyrics-copy">([\s\S]*?)<\/div>/)?.[1];
+    assert.ok(copy && visibleText(copy).trimEnd() === source, `${route} differs from its approved lyric file`);
   }
 });
 
 test("places complete song credits after lyrics and keeps album pages uncluttered", async () => {
-  for (const route of Object.keys(trackRecords)) {
+  for (const [route] of albumLyrics) {
     const page = await html(`${route}/index.html`);
     assert.match(page, />CREDITS</);
     assert.match(page, />Lyrics</);
@@ -166,10 +210,13 @@ test("places complete song credits after lyrics and keeps album pages uncluttere
     assert.ok(page.indexOf("OFFICIAL LYRICS") < page.indexOf(">CREDITS"), `${slug} must place credits after lyrics`);
   }
 
-  for (const slug of ["lift-off", "the-descent", "two-halves-and-two-paths"]) {
+  for (const slug of Object.keys(lyricRoutes)) {
     assert.doesNotMatch(await html(`${slug}/index.html`), />CREDITS</);
   }
 
+  const luck = await html("growth/luck/index.html");
+  assert.match(luck, />Additional lyrics</);
+  assert.match(luck, />Matty Schreff</);
   const theBest = await html("lift-off/the-best/index.html");
   assert.match(theBest, />Syndrome</);
   assert.match(theBest, />\$uicide Kent</);
@@ -178,10 +225,10 @@ test("places complete song credits after lyrics and keeps album pages uncluttere
   assert.match(work, />Pep</);
 });
 
-test("public lyric data contains only the 33 approved files", async () => {
+test("public lyric data contains only the 43 approved files", async () => {
   const lyricRoot = new URL("../data/lyrics/", import.meta.url);
   const groups = await readdir(lyricRoot);
-  assert.deepEqual(groups.sort(), ["descent", "liftoff", "singles", "twohalves"]);
+  assert.deepEqual(groups.sort(), ["descent", "growth", "liftoff", "singles", "twohalves"]);
   const files = await Promise.all(groups.map(async (group) => (await readdir(new URL(`${group}/`, lyricRoot))).map((file) => `${group}/${file}`)));
   assert.deepEqual(files.flat().sort(), [...Object.values(singleLyrics), ...Object.values(lyricRoutes).flatMap(Object.values)].sort());
 });

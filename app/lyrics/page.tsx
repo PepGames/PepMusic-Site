@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
 import { ListeningLinks } from "@/components/ListeningLinks";
-import { getPublicRelease, getPublicTrack } from "@/data/catalog";
+import { getPublicRelease, getPublicTrack, growth } from "@/data/catalog";
 
 export const metadata: Metadata = {
   title: "In the Margins · Lyrics | PepMusic",
@@ -26,7 +26,10 @@ export default function SongbookPage() {
 
   return (
     <main className="tl-songbook">
-      <h1 className="tl-lyric-running">In the Margins</h1>
+      <header className="tl-lyric-running">
+        <h1>In the Margins</h1>
+        <Link href={`/${growth.slug}/#tracks`}>{growth.title} lyrics <span aria-hidden="true">→</span></Link>
+      </header>
       <fieldset className="tl-songbook-choices">
         <legend className="sr-only">Choose a song</legend>
         <span className="tl-choices-title" aria-hidden="true">Songbook</span>

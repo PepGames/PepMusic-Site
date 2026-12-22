@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ListeningLinks } from "@/components/ListeningLinks";
+import { PlatformIcon } from "@/components/PlatformIcon";
 import { SongMedia } from "@/components/SongMedia";
 import { formatKind, getReleaseNeighbors, type CatalogItem } from "@/data/catalog";
 
@@ -21,12 +22,14 @@ export default function TreelineRelease({ release }: { release: CatalogItem }) {
           <img className="tl-record-cover" src={release.artwork} alt={release.artworkAlt} width="520" height="520" />
           <ListeningLinks destinations={release.platforms} title={release.title} className="tl-platforms" />
           {pending.length > 0 && <div className="tl-pending">
-            <p>Listening links coming soon</p>
-            {pending.map((item) => <span key={item.platform} aria-disabled="true">{item.platform} <small>Coming soon</small></span>)}
+            <p id="pending-title">Listening links coming soon</p>
+            <ul aria-labelledby="pending-title">{pending.map(({ platform }) => (
+              <li key={platform}><PlatformIcon platform={platform} />{platform}</li>
+            ))}</ul>
           </div>}
         </header>
 
-        <section className="tl-tracks" aria-labelledby="tracks-title">
+        <section className="tl-tracks" id="tracks" aria-labelledby="tracks-title">
           <h2 id="tracks-title">Track list</h2>
           <ol>{release.tracks?.map((track) => (
             <li key={track.slug}>

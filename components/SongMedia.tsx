@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PlatformIcon } from "@/components/PlatformIcon";
 import type { YouTubeVideo } from "@/data/catalog";
 
 type SongMediaProps = {
@@ -30,7 +31,7 @@ export function SongMedia({ video }: SongMediaProps) {
         </button>
       )}
       <a className="song-video-external" href={watchUrl} target="_blank" rel="noopener noreferrer">
-        Open on YouTube <span aria-hidden="true">↗</span>
+        <PlatformIcon platform="YouTube" />Open on YouTube <span aria-hidden="true">↗</span>
       </a>
     </section>
   );
