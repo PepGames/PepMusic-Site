@@ -476,7 +476,10 @@ test("privacy and terms cover local preferences, streaming and removal requests"
   assert.match(privacy, /Clear the saved position/);
   const terms = await html("terms/index.html");
   assert.match(terms, /does not offer downloads/);
-  assert.match(terms, /id="takedown"[\s\S]*?href="mailto:/);
+  assert.match(terms, /id="takedown"[\s\S]*?<h2 id="contact">Contact<\/h2>/);
+  assert.ok(terms.includes('href="mailto:pepmusicuniverse@gmail.com"'));
+  assert.match(terms, /For takedown requests/);
+  assert.match(await html("index.html"), /href="\/terms\/#contact"[^>]*>Contact<\/a>/);
 });
 
 test("ships static security headers", async () => {
