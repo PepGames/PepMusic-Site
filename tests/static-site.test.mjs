@@ -143,8 +143,31 @@ test("songbook and release pages lead directly to the available lyrics", async (
 });
 
 test("YouTube videos keep their play buttons and labeled watch links with decorative icons", async () => {
+  const channelUploads = {
+    "two-halves-and-two-paths/work": "6Q34aHte16s",
+    "two-halves-and-two-paths/my-crew": "MRyhGIYrpSA",
+    "two-halves-and-two-paths/until-i-die": "NItcW523QXI",
+    "two-halves-and-two-paths/prayers": "BAU4DC0cu4E",
+    "two-halves-and-two-paths/devils-love-song": "vz18MK_xNC4",
+    "two-halves-and-two-paths/rock-bottom": "LmyR9O-7cLU",
+    "the-descent/i-will-rejoice": "zd5U69yYwFc",
+    "the-descent/i-know": "68D8M8prE6I",
+    "the-descent/product-of-everything": "_iuBAzhLNBA",
+    "the-descent/diamonds": "oieq5NcybXE",
+    "the-descent/bandsonit": "_qXB20eab10",
+    "the-descent/fuck-everybody": "uhZFvvYxFYk",
+    "the-descent/my-turn": "ra0swoIatn4",
+    "the-descent/missed-opportunities": "HMzG9O2LRUA",
+    "the-descent/the-struggle": "HwcVVDSx_vg",
+    "the-descent/gone": "xBeVdVNlQhU",
+    achievement: "13D4Hh8bMhI",
+    mistakes: "vzQYjhxiA1c",
+    gho5t: "tpZKFNqpAgc",
+    fumble: "pqerlrBTEs8",
+  };
   const songs = [...Object.keys(archiveTrackDates).filter(route => !route.startsWith("lift-off/")), ...Object.keys(singleLyrics)];
   assert.equal(songs.length, 20);
+  assert.deepEqual(new Set(Object.keys(channelUploads)), new Set(songs));
   await access(new URL("assets/platforms/youtube.svg", root));
   for (const route of songs) {
     const page = await html(`${route}/index.html`);
@@ -152,6 +175,8 @@ test("YouTube videos keep their play buttons and labeled watch links with decora
     assert.doesNotMatch(page, /<iframe\b|youtube-nocookie\.com\/embed/);
     const link = page.match(/<a [^>]*href="https:\/\/www\.youtube\.com\/watch\?v=[\w-]+"[^>]*>[\s\S]*?<\/a>/)?.[0];
     assert.ok(link, `${route} is missing its regular YouTube video`);
+    assert.ok(link.includes(`href="https://www.youtube.com/watch?v=${channelUploads[route]}"`),
+      `${route} must link to the corresponding @PepMusicUniverse upload`);
     assert.match(visibleText(link), /Open on YouTube/);
     const image = link.match(/<img [^>]*>/)?.[0] ?? "";
     assert.match(image, /src="\/assets\/platforms\/youtube\.svg"/);

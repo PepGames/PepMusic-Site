@@ -69,6 +69,15 @@ export type CatalogItem = {
 
 const researchedOn = "2026-08-11";
 
+function youtubeSource(id: string): CatalogSource {
+  return {
+    provider: "official-channel",
+    url: `https://www.youtube.com/watch?v=${id}`,
+    retrievedOn: "2026-12-23",
+    note: "Title, channel and embed ID verified against Pep’s @PepMusicUniverse uploads.",
+  };
+}
+
 type VerifiedTrackInput = Omit<Track, "video" | "sources"> & { youtubeId?: string };
 
 function verifiedTrack({ youtubeId, ...track }: VerifiedTrackInput): Track {
@@ -78,12 +87,7 @@ function verifiedTrack({ youtubeId, ...track }: VerifiedTrackInput): Track {
       retrievedOn: researchedOn,
       note: "Release date and publication timestamp verified on Pep's profile in August 2026.",
     },
-    ...(youtubeId ? [{
-      provider: "official-channel" as const,
-      url: `https://www.youtube.com/watch?v=${youtubeId}`,
-      retrievedOn: researchedOn,
-      note: "Song title and Pep - Topic attribution verified on the official YouTube destination.",
-    }] : []),
+    ...(youtubeId ? [youtubeSource(youtubeId)] : []),
   ];
 
   return {
@@ -180,12 +184,12 @@ export const catalog: CatalogItem[] = [
     ],
     releaseDate: "2018-06-27",
     tracks: [
-      verifiedTrack({ slug: "work", title: "Work", lyricsFile: "twohalves/work.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:07Z", youtubeId: "H7JiFQ98PMw" }),
-      verifiedTrack({ slug: "my-crew", title: "My Crew", lyricsFile: "twohalves/mycrew.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:05Z", youtubeId: "Jhd1UbgVFi0" }),
-      verifiedTrack({ slug: "until-i-die", title: "Until I Die", lyricsFile: "twohalves/untilidie.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:02Z", youtubeId: "vPLa9YaxJ4c" }),
-      verifiedTrack({ slug: "prayers", title: "Prayers", lyricsFile: "twohalves/prayers.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:00Z", youtubeId: "Ufb-v6CcTdA" }),
-      verifiedTrack({ slug: "devils-love-song", title: "Devil's Love Song", lyricsFile: "twohalves/devilslovesong.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:53:57Z", youtubeId: "i9qsdiUeGnA" }),
-      verifiedTrack({ slug: "rock-bottom", title: "Rock Bottom", lyricsFile: "twohalves/rockbottom.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-28", publishedAt: "2018-06-28T16:53:55Z", youtubeId: "uBgpLewJILU" }),
+      verifiedTrack({ slug: "work", title: "Work", lyricsFile: "twohalves/work.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:07Z", youtubeId: "6Q34aHte16s" }),
+      verifiedTrack({ slug: "my-crew", title: "My Crew", lyricsFile: "twohalves/mycrew.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:05Z", youtubeId: "MRyhGIYrpSA" }),
+      verifiedTrack({ slug: "until-i-die", title: "Until I Die", lyricsFile: "twohalves/untilidie.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:02Z", youtubeId: "NItcW523QXI" }),
+      verifiedTrack({ slug: "prayers", title: "Prayers", lyricsFile: "twohalves/prayers.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:00Z", youtubeId: "BAU4DC0cu4E" }),
+      verifiedTrack({ slug: "devils-love-song", title: "Devil's Love Song", lyricsFile: "twohalves/devilslovesong.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:53:57Z", youtubeId: "vz18MK_xNC4" }),
+      verifiedTrack({ slug: "rock-bottom", title: "Rock Bottom", lyricsFile: "twohalves/rockbottom.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-28", publishedAt: "2018-06-28T16:53:55Z", youtubeId: "LmyR9O-7cLU" }),
     ],
     sources: [
       { provider: "owner", note: "Pep confirmed the title, format, and 2018 release year." },
@@ -215,16 +219,16 @@ export const catalog: CatalogItem[] = [
     ],
     releaseDate: "2017-12-24",
     tracks: [
-      verifiedTrack({ slug: "i-will-rejoice", title: "I Will Rejoice", lyricsFile: "descent/iwillrejoice.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:34Z", youtubeId: "ETB27ciRgIM" }),
-      verifiedTrack({ slug: "i-know", title: "I Know", lyricsFile: "descent/iknow.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-25", publishedAt: "2017-12-25T16:25:30Z", youtubeId: "AgeM3AAS54E" }),
-      verifiedTrack({ slug: "product-of-everything", title: "Product of Everything", lyricsFile: "descent/productofeverything.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-25", publishedAt: "2017-12-25T16:25:27Z", youtubeId: "ZfhaCE7sGZ4" }),
-      verifiedTrack({ slug: "diamonds", title: "Diamonds", lyricsFile: "descent/diamonds.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-11-28", publishedAt: "2017-11-28T23:16:31Z", description: "\"Diamonds\" off the upcoming mixtape \"The Descent\" dropping this Christmas.", youtubeId: "jlLt8rYBElk" }),
-      verifiedTrack({ slug: "bandsonit", title: "bandsonit", lyricsFile: "descent/bandsonit.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:20Z", youtubeId: "Nj9cIb9Kdgo" }),
-      verifiedTrack({ slug: "fuck-everybody", title: "Fuck Everybody", lyricsFile: "descent/fuckeverybody.txt", credits: songCredits("BriggityBrax", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:16Z", youtubeId: "zaQDggmaL6o" }),
-      verifiedTrack({ slug: "my-turn", title: "My Turn", lyricsFile: "descent/myturn.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:13Z", youtubeId: "KDtUaYLz2kc" }),
-      verifiedTrack({ slug: "missed-opportunities", title: "Missed Opportunities", lyricsFile: "descent/missedopportunities.txt", credits: songCredits("BriggityBrax", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:08Z", youtubeId: "U-EDsSAO0s4" }),
-      verifiedTrack({ slug: "the-struggle", title: "The Struggle", lyricsFile: "descent/thestruggle.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:04Z", youtubeId: "mWCdML4SoLY" }),
-      verifiedTrack({ slug: "gone", title: "Gone", lyricsFile: "descent/gone.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-25", publishedAt: "2017-12-25T16:25:00Z", youtubeId: "8cxmWHhap50" }),
+      verifiedTrack({ slug: "i-will-rejoice", title: "I Will Rejoice", lyricsFile: "descent/iwillrejoice.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:34Z", youtubeId: "zd5U69yYwFc" }),
+      verifiedTrack({ slug: "i-know", title: "I Know", lyricsFile: "descent/iknow.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-25", publishedAt: "2017-12-25T16:25:30Z", youtubeId: "68D8M8prE6I" }),
+      verifiedTrack({ slug: "product-of-everything", title: "Product of Everything", lyricsFile: "descent/productofeverything.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-25", publishedAt: "2017-12-25T16:25:27Z", youtubeId: "_iuBAzhLNBA" }),
+      verifiedTrack({ slug: "diamonds", title: "Diamonds", lyricsFile: "descent/diamonds.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-11-28", publishedAt: "2017-11-28T23:16:31Z", description: "\"Diamonds\" off the upcoming mixtape \"The Descent\" dropping this Christmas.", youtubeId: "oieq5NcybXE" }),
+      verifiedTrack({ slug: "bandsonit", title: "bandsonit", lyricsFile: "descent/bandsonit.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:20Z", youtubeId: "_qXB20eab10" }),
+      verifiedTrack({ slug: "fuck-everybody", title: "Fuck Everybody", lyricsFile: "descent/fuckeverybody.txt", credits: songCredits("BriggityBrax", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:16Z", youtubeId: "uhZFvvYxFYk" }),
+      verifiedTrack({ slug: "my-turn", title: "My Turn", lyricsFile: "descent/myturn.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:13Z", youtubeId: "ra0swoIatn4" }),
+      verifiedTrack({ slug: "missed-opportunities", title: "Missed Opportunities", lyricsFile: "descent/missedopportunities.txt", credits: songCredits("BriggityBrax", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:08Z", youtubeId: "HMzG9O2LRUA" }),
+      verifiedTrack({ slug: "the-struggle", title: "The Struggle", lyricsFile: "descent/thestruggle.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:04Z", youtubeId: "HwcVVDSx_vg" }),
+      verifiedTrack({ slug: "gone", title: "Gone", lyricsFile: "descent/gone.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-25", publishedAt: "2017-12-25T16:25:00Z", youtubeId: "xBeVdVNlQhU" }),
     ],
     sources: [
       { provider: "owner", note: "Pep confirmed the title, format, and 2017 release year." },
@@ -295,14 +299,14 @@ export const catalog: CatalogItem[] = [
     description: "Thank you G.",
     lyricsFile: "singles/achievement.txt",
     credits: pepLyricsCredit,
-    video: { id: "KxR5OsiWIpk", title: "Achievement by Pep" },
+    video: { id: "13D4Hh8bMhI", title: "Achievement by Pep" },
     sources: [
       {
         provider: "SoundCloud",
         retrievedOn: researchedOn,
         note: "Track, exact description, release date, and SoundCloud publication timestamp verified through Pep's official profile.",
       },
-      { provider: "official-channel", url: "https://www.youtube.com/watch?v=KxR5OsiWIpk", retrievedOn: researchedOn, note: "Song title and Pep - Topic attribution verified on the official YouTube destination." },
+      youtubeSource("13D4Hh8bMhI"),
     ],
     featured: true,
     catalogOrder: 5,
@@ -324,14 +328,14 @@ export const catalog: CatalogItem[] = [
     description: "I've made a lot of mistakes. But it's all part of the journey.",
     lyricsFile: "singles/mistakes.txt",
     credits: pepLyricsCredit,
-    video: { id: "xCjGH1qGb2s", title: "Mistakes! by Pep" },
+    video: { id: "vzQYjhxiA1c", title: "Mistakes! by Pep" },
     sources: [
       {
         provider: "SoundCloud",
         retrievedOn: researchedOn,
         note: "Track, exact description, release date, and SoundCloud publication timestamp verified through Pep's official profile.",
       },
-      { provider: "official-channel", url: "https://www.youtube.com/watch?v=xCjGH1qGb2s", retrievedOn: researchedOn, note: "Song title and Pep - Topic attribution verified on the official YouTube destination." },
+      youtubeSource("vzQYjhxiA1c"),
     ],
     featured: true,
     catalogOrder: 6,
@@ -353,11 +357,11 @@ export const catalog: CatalogItem[] = [
     description: "Spooky SZN",
     lyricsFile: "singles/gho5t.txt",
     credits: pepLyricsCredit,
-    video: { id: "YN9UdZub3Tk", title: "GHO5T by Pep" },
+    video: { id: "tpZKFNqpAgc", title: "GHO5T by Pep" },
     sources: [
       { provider: "official-channel", retrievedOn: researchedOn, note: "Apple Music verifies the official release date and supplies the release artwork." },
       { provider: "SoundCloud", retrievedOn: researchedOn, note: "Direct destination, exact description, release date, and SoundCloud publication timestamp verified on Pep's official profile." },
-      { provider: "official-channel", url: "https://www.youtube.com/watch?v=YN9UdZub3Tk", retrievedOn: researchedOn, note: "Song title and Pep - Topic attribution verified on the official YouTube destination." },
+      youtubeSource("tpZKFNqpAgc"),
     ],
     featured: true,
     catalogOrder: 7,
@@ -378,11 +382,11 @@ export const catalog: CatalogItem[] = [
     summary: "A 2022 single from Pep.",
     lyricsFile: "singles/fumble.txt",
     credits: pepLyricsCredit,
-    video: { id: "hT4Jw4LspBE", title: "Fumble by Pep" },
+    video: { id: "pqerlrBTEs8", title: "Fumble by Pep" },
     sources: [
       { provider: "official-channel", retrievedOn: researchedOn, note: "Apple Music verifies the official release date and supplies the release artwork." },
       { provider: "SoundCloud", retrievedOn: researchedOn, note: "Direct remix destination, release date, and SoundCloud publication timestamp verified on Pep's official profile; no public description is present." },
-      { provider: "official-channel", url: "https://www.youtube.com/watch?v=hT4Jw4LspBE", retrievedOn: researchedOn, note: "Song title and Pep - Topic attribution verified on the official YouTube destination." },
+      youtubeSource("pqerlrBTEs8"),
     ],
     featured: true,
     catalogOrder: 8,
