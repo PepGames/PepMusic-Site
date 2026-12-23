@@ -10,9 +10,17 @@ The static, data-driven official site for PepMusic and the music of Pep.
 
 The release catalog lives in `data/catalog.ts`. Only entries with `visibility: "public"` generate pages. Approved public lyric files live in `data/lyrics`. Album-track lyric pages are generated only when a public track has a `lyricsFile`. Keep unpublished lyrics and alternate versions in the private infrastructure repository. Pep approved the ten Growth lyrics for publication ahead of the album, including the original G.O.A.T.
 
-PepMusic hosts the local listening preview. Regular YouTube videos keep their watch links and load the embedded player only on request. The site omits artist profiles, external streaming services and pending platform announcements, including those for *Lift Off*. Historical research timestamps remain in `publishedAt`, separate from confirmed `releaseDate` values.
+PepMusic hosts the local listening preview. The only external listening destination is Pep’s [YouTube channel](https://www.youtube.com/@PepMusicUniverse). Historical research timestamps remain in `publishedAt`, separate from confirmed `releaseDate` values.
 
 If Pep decides to restore any services, local commit `78d7f6e` contains the previous catalog, link components, icons and tests. Inspect the old URLs with `git show 78d7f6e:data/catalog.ts` and verify each destination before reusing it.
+
+## Music, Videos and Lyrics
+
+Music keeps the `/archive/` URL and shows the newest public year and release first, including upcoming releases. Year links such as `/archive/#2017` still select a specific year. Check both a direct visit and the return link from a release. Opening Music again should reset the year without interrupting playback.
+
+The [local Videos page](http://127.0.0.1:4173/videos/) uses the official music video IDs in `data/music-videos.ts`. The separate audio uploads on song pages use `data/catalog.ts`. When adding a video, verify the watch ID, duration and channel, match the public lyric and release slugs, and save the official thumbnail as `public/assets/videos/<track-slug>.jpg`. Update the video expectations in `tests/static-site.test.mjs`.
+
+Verify no YouTube connection occurs before a click. Play two videos in succession and check that only one iframe remains. Starting a video should pause PepMusic audio, and resuming the audio should close the video. The direct YouTube links are available if embedded playback fails.
 
 Production deployment, DNS, and the PepUniverse Cloudflare Worker are intentionally managed separately.
 

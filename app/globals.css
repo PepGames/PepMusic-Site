@@ -65,10 +65,12 @@ a:hover, button:hover { text-decoration: underline; text-underline-offset: .22em
 .masthead nav [aria-current="page"] { text-decoration: underline; text-underline-offset: .25em; }
 
 @media (max-width: 45rem) {
-  .masthead { min-height: 3.75rem; }
+  .masthead { min-height: 3.75rem; column-gap: .65rem; }
+  .masthead nav { column-gap: clamp(.75rem, 4vw, 1.75rem); }
 }
 @media (max-width: 24rem) {
   .masthead .brand { font-size: 1.45rem; }
+  .masthead nav a { font-size: .875rem; }
 }
 
 .sr-only {

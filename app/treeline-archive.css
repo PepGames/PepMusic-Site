@@ -6,7 +6,8 @@
   font: 400 clamp(1.5rem, 2.3vw, 2.4rem)/1.1 var(--serif); letter-spacing: -.055em;
 }
 .tl-era { scroll-margin-block-start: 5rem; }
-.tl-era:not(:first-child):not(:target), .tl-eras:has(> .tl-era:target) > .tl-era:not(:target) { display: none; }
+.tl-eras:not([data-ready]) > .tl-era:not(:first-child):not(:target),
+.tl-eras:not([data-ready]):has(> .tl-era:target) > .tl-era:not(:target) { display: none; }
 .tl-year-nav {
   display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center;
   gap: .375rem; min-height: 4.4rem; padding: .65rem var(--page-gutter) .65rem max(42%, 15rem);

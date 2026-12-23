@@ -69,6 +69,7 @@ test("exports every approved release and legal route", async () => {
   await access(new URL("privacy/index.html", root));
   await access(new URL("terms/index.html", root));
   await access(new URL("archive/index.html", root));
+  await access(new URL("videos/index.html", root));
   await access(new URL("lyrics/index.html", root));
   await access(new URL("404.html", root));
 });
@@ -77,6 +78,7 @@ test("exports and indexes all 39 approved album tracks and excludes hidden route
   assert.equal(albumLyrics.length, 39);
   const sitemap = await html("sitemap.xml");
   const paths = new Set(Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), ([, url]) => new URL(url).pathname.replace(/\/$/, "")));
+  assert.ok(paths.has("/videos"), "Missing videos page from sitemap");
   for (const [route] of albumLyrics) {
     await access(new URL(`${route}/index.html`, root));
     assert.ok(paths.has(`/${route}`), `Missing sitemap entry for ${route}`);
@@ -87,8 +89,20 @@ test("exports and indexes all 39 approved album tracks and excludes hidden route
   }
 });
 
+test("the header links to Music, Videos and Lyrics in order across the site", async () => {
+  for (const path of ["index.html", "archive/index.html", "videos/index.html", "lyrics/index.html", "growth/index.html", "mistakes/index.html"]) {
+    const page = await html(path);
+    const nav = page.match(/<header\b[^>]*>[\s\S]*?<nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
+    const links = Array.from(nav.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g),
+      ([, href, label]) => [visibleText(label).trim(), href]);
+    assert.deepEqual(links, [["Music", "/archive/"], ["Videos", "/videos/"], ["Lyrics", "/lyrics/"]], path);
+  }
+});
+
 test("homepage is catalog-driven and links every public release", async () => {
   const page = await html("index.html");
+  const main = page.match(/<main\b[\s\S]*?<\/main>/)?.[0] ?? "";
+  assert.match(main, /<a\b[^>]*href="\/archive\/"[^>]*>Music<\/a>/);
   for (const slug of publicSlugs) assert.match(page, new RegExp(`href=["']/${slug}`));
   assert.match(page, /PepUniverse/);
   assert.match(page, /PepMedia/);
@@ -98,10 +112,51 @@ test("homepage is catalog-driven and links every public release", async () => {
   assert.doesNotMatch(page, /Hear the archive/);
 });
 
-test("archive lists every released public entry and labels Growth as upcoming", async () => {
+test("Music opens on upcoming Growth and lists the newest releases first within each year", async () => {
   const page = await html("archive/index.html");
-  for (const slug of publicSlugs.filter((slug) => slug !== "growth")) assert.match(page, new RegExp(`href=["']/${slug}`));
-  assert.match(page, /<h3>Upcoming<\/h3>[\s\S]*?href=["']\/growth\/?["']/);
+  const years = Array.from(page.matchAll(/<section\b[^>]*\bid="(\d{4})"[^>]*>([\s\S]*?)<\/section>/g));
+  const releases = {
+    2026: ["growth"],
+    2022: ["gho5t", "fumble", "achievement", "mistakes"],
+    2018: ["two-halves-and-two-paths"],
+    2017: ["the-descent", "lift-off"],
+  };
+  assert.deepEqual(years.map(([, year]) => year), ["2026", "2022", "2018", "2017"]);
+  assert.match(years[0][2], /<h3>Upcoming<\/h3>[\s\S]*?href="\/growth\/"/);
+  for (const [, year, content] of years) {
+    for (const option of Object.keys(releases)) assert.ok(content.includes(`href="#${option}"`));
+    const list = content.match(/<ul\b[^>]*>([\s\S]*?)<\/ul>/)?.[1] ?? "";
+    const links = Array.from(list.matchAll(/<a\b[^>]*href="\/([^/]+)\/"/g), ([, slug]) => slug);
+    assert.deepEqual(links, releases[year], year);
+    const featured = content.match(/<a\b[^>]*href="\/([^/]+)\/"/)?.[1];
+    assert.equal(featured, releases[year][0], `Unexpected featured release for ${year}`);
+  }
+  assert.deepEqual(new Set(Object.values(releases).flat()), new Set(publicSlugs));
+});
+
+test("official music videos have local posters, click-to-play buttons and matching song links", async () => {
+  const videos = {
+    "two-halves-and-two-paths/rock-bottom": "varybqAcVnA",
+    "two-halves-and-two-paths/devils-love-song": "EzK3dRoOWZI",
+    "the-descent/diamonds": "FICz_6dtr48",
+    "the-descent/i-know": "E4pAaR6yLWM",
+  };
+  const page = await html("videos/index.html");
+  assert.doesNotMatch(page, /<iframe\b|youtube-nocookie\.com\/embed|(?:i\.ytimg|img\.youtube)\.com/);
+  const cards = Array.from(page.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/g), ([, card]) => card);
+  assert.equal(cards.length, Object.keys(videos).length);
+  for (const [route, id] of Object.entries(videos)) {
+    const [release, slug] = route.split("/");
+    const poster = `assets/videos/${slug}.jpg`;
+    const card = cards.find(item => item.includes(`href="/${route}/"`));
+    assert.ok(card, `Missing music video and lyrics link for ${route}`);
+    assert.ok(card.includes(`href="/${release}/"`), `Missing release link for ${route}`);
+    assert.ok(card.includes(`href="https://www.youtube.com/watch?v=${id}"`), `Wrong music video for ${route}`);
+    assert.match(card, /<button\b/);
+    assert.ok(card.includes(`src="/${poster}"`), `Missing local poster for ${route}`);
+    const image = await readFile(new URL(poster, root));
+    assert.equal(image.toString("hex", 0, 3), "ffd8ff", `Expected a JPEG poster for ${route}`);
+  }
 });
 
 test("announces Growth and links to all ten approved songs in album order", async () => {
@@ -305,6 +360,7 @@ test("publishes page-specific canonicals and keeps 404s out of search", async ()
   assert.match(await html("privacy/index.html"), /rel="canonical" href="https:\/\/music\.pepuniverse\.com\/privacy\/"/);
   assert.match(await html("terms/index.html"), /rel="canonical" href="https:\/\/music\.pepuniverse\.com\/terms\/"/);
   assert.match(await html("archive/index.html"), /rel="canonical" href="https:\/\/music\.pepuniverse\.com\/archive\/"/);
+  assert.match(await html("videos/index.html"), /rel="canonical" href="https:\/\/music\.pepuniverse\.com\/videos\/"/);
   assert.match(await html("the-descent/diamonds/index.html"), /rel="canonical" href="https:\/\/music\.pepuniverse\.com\/the-descent\/diamonds\/"/);
   const missing = await html("404.html");
   assert.doesNotMatch(missing, /rel="canonical"/);

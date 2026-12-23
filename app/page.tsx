@@ -36,14 +36,14 @@ export default function Home() {
         </div>
       </section>
       <section className="listening" aria-labelledby="listen-title">
-        <Link className="record" href={"/" + featured.slug} aria-label={"Explore " + featured.title + " in the archive"}>
+        <Link className="record" href={"/" + featured.slug} aria-label={"Explore " + featured.title}>
           <img src={featured.artwork} alt="" width={66} height={66} />
           <div><p>Featured EP</p><h2 id="listen-title">{featured.title}</h2></div>
           <span className="record-arrow" aria-hidden="true">→</span>
         </Link>
       </section>
       <section className="home-library" id="music" aria-labelledby="library-title">
-        <h2 id="library-title"><Link href="/archive">Release archive</Link></h2>
+        <h2 id="library-title"><Link href="/archive">Music</Link></h2>
         <nav aria-labelledby="library-title">{publicCatalog.map(release => (
           <Link href={"/" + release.slug} key={release.slug}>{release.title}</Link>
         ))}</nav>

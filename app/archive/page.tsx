@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Fragment } from "react";
+import { ArchiveYears } from "@/components/ArchiveYears";
 import { formatKind, publicCatalog } from "@/data/catalog";
 
+const title = "Music | PepMusic";
+const description = "Explore Pep’s albums, EPs and singles by year, from the latest release back to Lift Off.";
 export const metadata: Metadata = {
-  title: "Music Archive | PepMusic",
-  description: "Explore Pep's albums, mixtapes, EPs, and singles by year. Find lyrics, credits, and listening links.",
+  title,
+  description,
   alternates: { canonical: "/archive" },
-  openGraph: {
-    title: "Music Archive | PepMusic",
-    description: "The official archive of music released by Pep.",
-    url: "/archive",
-  },
+  openGraph: { title, description, url: "/archive" },
+  twitter: { card: "summary", title, description },
 };
 
 const captions: Record<number, string> = {
@@ -19,21 +20,22 @@ const captions: Record<number, string> = {
   2022: "Four singles, from Mistakes! in May to GHO5T in October.",
 };
 const monthDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const years = [...new Set(publicCatalog.map((release) => release.year))].sort((a, b) => a - b);
+// The first section is visible unless a #year link selects a different one.
+const years = [...new Set(publicCatalog.map((release) => release.year))].sort((a, b) => b - a);
 
 export default function ArchivePage() {
   return (
     <main className="tl-archive">
       <h1 className="tl-archive-name">Through the years</h1>
-      <div className="tl-eras">
+      <ArchiveYears years={years}>
         {years.map((year) => {
           const releases = publicCatalog.filter((release) => release.year === year)
-            .sort((a, b) => (a.releaseDate ?? "9999").localeCompare(b.releaseDate ?? "9999"));
+            .sort((a, b) => (b.releaseDate ?? "").localeCompare(a.releaseDate ?? ""));
           const first = releases[0];
           const upcoming = releases.every((release) => release.status === "upcoming");
           const caption = captions[year] ?? (upcoming ? `${first.title}, the upcoming ${formatKind(first.kind).toLowerCase()}.` : first.summary);
           return (
-            <section className="tl-era" id={String(year)} key={year} aria-labelledby={`year-${year}`} tabIndex={-1}>
+            <Fragment key={year}>
               <nav className="tl-year-nav" aria-label="Browse releases by year">
                 {years.map((option) => <a key={option} href={`#${option}`} aria-current={option === year ? "true" : undefined}>{option}</a>)}
               </nav>
@@ -54,10 +56,10 @@ export default function ArchivePage() {
                   </li>
                 ))}</ul>
               </div>
-            </section>
+            </Fragment>
           );
         })}
-      </div>
+      </ArchiveYears>
     </main>
   );
 }

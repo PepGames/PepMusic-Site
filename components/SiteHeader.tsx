@@ -12,7 +12,14 @@ export function SiteHeader({ projectSlugs, singleSlugs }: { projectSlugs: string
     <header className="masthead">
       <Link className="brand" href="/" aria-current={!section ? "page" : undefined}>PepMusic</Link>
       <nav aria-label="Music navigation">
-        <Link href="/archive" aria-current={archive ? (section === "archive" ? "page" : "location") : undefined}>Archive</Link>
+        <Link href="/archive" aria-current={archive ? (section === "archive" ? "page" : "location") : undefined}
+          onNavigate={event => {
+            if (section === "archive" && window.location.hash) {
+              event.preventDefault();
+              window.location.hash = "";
+            }
+          }}>Music</Link>
+        <Link href="/videos" aria-current={section === "videos" ? "page" : undefined}>Videos</Link>
         <Link href="/lyrics" aria-current={lyrics ? (section === "lyrics" ? "page" : "location") : undefined}>Lyrics</Link>
       </nav>
     </header>
