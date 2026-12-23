@@ -16,7 +16,7 @@ If Pep decides to restore any services, local commit `78d7f6e` contains the prev
 
 ## Music, Videos and Lyrics
 
-Album and EP panels use the [PepMusicUniverse playlists](https://www.youtube.com/@PepMusicUniverse/playlists) in `data/catalog.ts`. A link opens the regular YouTube playlist in a new tab without loading a remote thumbnail or player. The three older links are independent of streaming. Pep supplied the [Growth playlist](https://www.youtube.com/playlist?list=PLQmWy_9zKL2E). The release switch includes it automatically. To see all four links in an upcoming loopback preview, set `PEPMUSIC_PREVIEW_PLAYLIST=1` for the preview build only. Leave this variable unset on Pages. Check the playlist while signed out before release. A public playlist title does not mean its scheduled videos are playable.
+Album and EP panels use the [PepMusicUniverse playlists](https://www.youtube.com/@PepMusicUniverse/playlists) in `data/catalog.ts`. A link opens the regular YouTube playlist in a new tab without loading a remote thumbnail or player. The three older links are independent of streaming. Pep supplied the [Growth playlist](https://www.youtube.com/playlist?list=PLQmWy_9zKL2E). It appears in production after the album is released on PepMusic and all ten verified audio IDs are supplied. To see all four links in a loopback preview, set `PEPMUSIC_PREVIEW_PLAYLIST=1` for the preview build only. Leave this variable unset on Pages.
 
 Music keeps the `/archive/` URL and shows the newest public year and release first, including upcoming releases. Year links such as `/archive/#2017` still select a specific year. Check both a direct visit and the return link from a release. Opening Music again should reset the year without interrupting playback.
 
@@ -71,10 +71,10 @@ The Worker accepts only validated JSON up to 24 KiB. It does not process attachm
 
 ## Growth launch
 
-The album is due December 24, 2026. The static site does not change on a timer.
+The December 23 launch covers the 34 earlier tracks. Keep all ten Growth recordings off the streaming allowlist and paused until Pep explicitly approves them. Keep the December 24, 2026 announcement and lyrics visible. The date never unlocks playback. When authorized, update the listener selection and holds together, then rebuild the site with the release flag.
 
-1. Verify the official audio on [Pep’s channel](https://www.youtube.com/@PepMusicUniverse/videos). Supply `PEPMUSIC_GROWTH_YOUTUBE` to the build as a JSON object mapping confirmed track slugs to their 11-character YouTube IDs. Leave missing uploads out. Reused or malformed IDs fail validation. The filmed videos remain separate.
-2. Set `PEPMUSIC_GROWTH_RELEASED=1` only for a rehearsal or after publication is confirmed. Unset it or use `0` and rebuild to restore the announcement and hide staged IDs. Preserve the confirmed values across future builds. Neither switch enables public audio delivery.
+1. Use `PEPMUSIC_GROWTH_RELEASED=1` for the PepMusic release and leave `PEPMUSIC_GROWTH_YOUTUBE` unset until uploads are public. Unset the release flag or use `0` and rebuild to restore the announcement and hide staged IDs. Streaming requires its separate configuration.
+2. Verify the playlist and each official audio upload on [Pep’s channel](https://www.youtube.com/@PepMusicUniverse/videos) while signed out. Supply `PEPMUSIC_GROWTH_YOUTUBE` to the build as a JSON object mapping confirmed track slugs to their 11-character YouTube IDs. Leave missing uploads out. Reused or malformed IDs fail validation. Preserve the confirmed values across future builds. The filmed videos remain separate.
 3. With the intended flags, run `npm test` and `npm run lint`. Restart the preview and check the homepage, Music, album, lyrics, video links and share metadata. Follow the private Infrastructure runbook when publication is authorized.
 
 ## Release checks

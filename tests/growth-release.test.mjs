@@ -25,12 +25,15 @@ function load(released, uploads, previewPlaylist) {
 // Only used inside the test process, never supplied to a site build.
 const fixture = "_".repeat(11);
 
-test("the owner’s Growth playlist is available in preview and on release", () => {
+test("the Growth playlist needs all confirmed audio uploads outside preview", () => {
   assert.equal(load("0").growth.youtubePlaylist, undefined);
   const preview = load("0", undefined, "1").growth;
   assert.equal(preview.youtubePlaylist, "PLQmWy_9zKL2E");
   assert.equal(preview.status, "upcoming");
-  assert.equal(load("1").growth.youtubePlaylist, preview.youtubePlaylist);
+  assert.equal(load("1").growth.youtubePlaylist, undefined);
+  const ids = Object.fromEntries(preview.tracks.map(({ slug }, i) => [slug, String(i).padStart(11, "_")]));
+  assert.equal(load("0", JSON.stringify(ids)).growth.youtubePlaylist, undefined);
+  assert.equal(load("1", JSON.stringify(ids)).growth.youtubePlaylist, preview.youtubePlaylist);
 });
 
 test("Growth stays upcoming by default and the release switch changes only status and metadata", () => {
@@ -41,8 +44,8 @@ test("Growth stays upcoming by default and the release switch changes only statu
   assert.equal(initial.growth.tracks.length, 10);
   assert.ok(initial.growth.tracks.every(track => !track.video && track.lyricsFile));
   const rehearsal = load("1");
-  assert.deepEqual(rehearsal.growth, { ...initial.growth, status: "released", youtubePlaylist: "PLQmWy_9zKL2E" });
-  assert.match(rehearsal.growthDescription, /released December 24, 2026/);
+  assert.deepEqual(rehearsal.growth, { ...initial.growth, status: "released" });
+  assert.match(rehearsal.growthDescription, /\(December 24, 2026\)/);
   assert.deepEqual(rehearsal.others, initial.others);
   assert.deepEqual(load("0", JSON.stringify({ light: fixture })), initial);
 });
@@ -52,6 +55,7 @@ test("only supplied Growth recordings get watch links and only in the released b
   const initial = load(undefined, staged);
   assert.ok(!JSON.stringify(initial.growth).includes(fixture));
   const released = load("1", staged);
+  assert.equal(released.growth.youtubePlaylist, undefined);
   const withAudio = released.growth.tracks.filter(track => track.video);
   assert.deepEqual(withAudio.map(track => track.slug), ["hml"]);
   assert.deepEqual(withAudio[0].video, { id: fixture, title: "HML by Pep" });

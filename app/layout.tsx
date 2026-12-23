@@ -3,7 +3,7 @@ import { NetworkFooter } from "@/components/NetworkFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { PlayerProvider } from "@/components/player/Player";
 import { playerSongs } from "@/components/player/library";
-import { growth, growthDate, publicCatalog, publicProjects, publicSingles } from "@/data/catalog";
+import { growth, growthDate, growthDescription, publicCatalog, publicProjects, publicSingles } from "@/data/catalog";
 import "./globals.css";
 import "./treeline-archive.css";
 import "./treeline-lyrics.css";
@@ -15,7 +15,7 @@ import "./theme.css";
 const firstTheme = `try{if(localStorage.getItem('pepmusic.theme')==='light')document.documentElement.dataset.theme='light'}catch{}`;
 
 const title = `PepMusic | ${growth.title} — ${growthDate}`;
-const description = `Read lyrics and credits for all ten songs on ${growth.title}, Pep’s new album ${growth.status === "upcoming" ? "coming" : "released"} ${growthDate}.`;
+const description = growthDescription;
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://music.pepuniverse.com"),

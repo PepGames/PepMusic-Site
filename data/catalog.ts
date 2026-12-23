@@ -110,6 +110,7 @@ function songCredits(beatProducer: string | string[], mixingAndMastering: string
 const pepLyricsCredit: Credit[] = [{ role: "Lyrics", name: "Pep" }];
 
 const growthReleaseDate = "2026-12-24";
+const growthPlaylist = "PLQmWy_9zKL2E";
 // Static exports never change on a timer. Only an explicit build can switch the copy.
 // The isolated contact Worker also uses public song IDs. It has no Node environment.
 const releaseEnv = typeof process === "undefined" ? undefined : process.env;
@@ -136,8 +137,7 @@ function growthTrack(
 export const catalog: CatalogItem[] = [
   {
     slug: "growth",
-    youtubePlaylist: growthReleaseFlag === "1" || releaseEnv?.PEPMUSIC_PREVIEW_PLAYLIST === "1"
-      ? "PLQmWy_9zKL2E" : undefined,
+    youtubePlaylist: releaseEnv?.PEPMUSIC_PREVIEW_PLAYLIST === "1" ? growthPlaylist : undefined,
     title: "Growth",
     artist: "Pep",
     kind: "album",
@@ -465,6 +465,10 @@ function addGrowthAudio(raw: string | undefined) {
       track.sources = [{ provider: "official-channel", url: `https://www.youtube.com/watch?v=${id}`, note: "PepMusicUniverse official audio." }];
     }
   }
+  // PepMusic can launch before the scheduled YouTube uploads are public.
+  if (album.status === "released" && album.tracks?.every(track => track.video)) {
+    album.youtubePlaylist = growthPlaylist;
+  }
 }
 
 function validateCatalog(items: CatalogItem[]) {
@@ -540,7 +544,7 @@ export const publicProjects = publicCatalog.filter((item) => item.kind === "albu
 export const growth = publicProjects.find((item) => item.slug === "growth")!;
 export const growthDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" })
   .format(new Date(growthReleaseDate));
-export const growthDescription = `${growth.title} by ${growth.artist}, ${growth.status === "upcoming" ? "coming" : "released"} ${growthDate}. Read the official lyrics, credits and album notes for all ten tracks.`;
+export const growthDescription = `${growth.title} by ${growth.artist}${growth.status === "upcoming" ? `, coming ${growthDate}` : ` (${growthDate})`}. Read the official lyrics, credits and album notes for all ten tracks.`;
 export const publicSingles = publicCatalog.filter((item) => item.kind === "single");
 export const archiveCatalog = publicCatalog.filter((item) => item.status === "archive");
 export const publicLyricTracks = publicCatalog.flatMap((release) =>

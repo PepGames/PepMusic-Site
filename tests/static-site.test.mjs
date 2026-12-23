@@ -261,8 +261,9 @@ test("Growth metadata matches the release status without promising external rele
     assert.doesNotMatch(markup, /Listening links coming soon|id="pending-title"/i);
     const head = markup.split("</head>")[0];
     assert.doesNotMatch(head, /Coming 2026/i);
-    assert.doesNotMatch(head, upcoming ? /released December 24, 2026/i : /coming December 24, 2026/i);
-    if (route !== "growth") assert.match(head, upcoming ? /coming December 24, 2026/i : /released December 24, 2026/i);
+    assert.doesNotMatch(head, /released December 24, 2026/i);
+    assert.match(head, upcoming ? /coming December 24, 2026/i : /\(December 24, 2026\)/);
+    if (!upcoming) assert.doesNotMatch(head, /coming December 24, 2026/i);
   }
 });
 
