@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PlatformIcon } from "@/components/PlatformIcon";
+import { usePlayer } from "./player/Player";
 import type { YouTubeVideo } from "@/data/catalog";
 
 type SongMediaProps = {
@@ -10,6 +11,8 @@ type SongMediaProps = {
 
 export function SongMedia({ video }: SongMediaProps) {
   const [isPlaying, setIsPlaying] = useState(false);
+  const player = usePlayer();
+  if (player?.playing && isPlaying) setIsPlaying(false);
   if (!video) return null;
 
   const watchUrl = `https://www.youtube.com/watch?v=${video.id}`;
@@ -24,7 +27,7 @@ export function SongMedia({ video }: SongMediaProps) {
           allowFullScreen
         />
       ) : (
-        <button type="button" className="song-video-facade" onClick={() => setIsPlaying(true)} aria-label={`Play ${video.title}`}>
+        <button type="button" className="song-video-facade" onClick={() => { player?.pause(); setIsPlaying(true); }} aria-label={`Play ${video.title}`}>
           <span className="song-video-orbit" aria-hidden="true" />
           <span className="song-video-play" aria-hidden="true">▶</span>
           <span className="song-video-copy"><small>OFFICIAL AUDIO</small><strong>{video.title}</strong><span>Play video</span></span>

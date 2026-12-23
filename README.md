@@ -14,6 +14,18 @@ SoundCloud is a listening destination only for *Lift Off* and its tracks. Histor
 
 Production deployment, DNS, and the PepUniverse Cloudflare Worker are intentionally managed separately.
 
+## Private Growth player
+
+Run `npm run preview:growth` from this checkout, then open [Growth on this computer](http://127.0.0.1:4173/growth/) in desktop Chrome. Keep the terminal open. Ctrl+C stops the preview. A restart reloads both the static export and the audio. The normal static build works without the preview tools or recordings.
+
+The preview needs Node 22.13+, FFmpeg and ffprobe on PATH. The private track map defaults to `%LOCALAPPDATA%\PepMusic\growth-sources.json` on Windows. To use another location, set `PEPMUSIC_SOURCES` to its absolute path. The file is a JSON array with one object per song in catalog order. Each object has the public `slug` and an absolute local WAV `path`. Keep both the map and recordings outside the checkout. The server listens on IPv4 loopback only. Use the numeric address above.
+
+The server packages each master into lossless FLAC fragments in memory. It compares decoded PCM checksums, channel count, sample count, bit depth and sample rate with the source before serving. No gain, normalization, limiting or resampling is applied. The browser and audio device control final output. Encrypted fragments play through Media Source Extensions. Browsers without support retain the lyrics and show a compatibility message. No lossy fallback is used.
+
+This is a local listening test. The session cookie and per-track keys are for the lifetime of the local server. Any local visitor can request a session. Keep this server off the public network. The player avoids a direct file URL, but a listener's browser has everything needed for playback.
+
+Check the complete order, including transitions into and out of HML and Luck. Test pause, seeking in both directions, queue selection, shuffle, repeat, and navigation from a song to the album and back. Real-device playback and public delivery are separate work.
+
 ## Growth launch
 
 The album is due December 24, 2026. The static site does not change on a timer.

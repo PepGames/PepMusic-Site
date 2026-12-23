@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AlbumNotes } from "@/components/AlbumNotes";
+import { AlbumActions } from "@/components/player/Player";
 import { ListeningLinks } from "@/components/ListeningLinks";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import { artistProfiles, growth, growthDate, publicCatalog, publicProjects } from "@/data/catalog";
@@ -33,6 +34,7 @@ export default function Home() {
               <Link href={growthHref}>Full album notes <span aria-hidden="true">↗</span></Link>
             </div>
           </AlbumNotes>
+          <AlbumActions home />
           <Link className="album-lyrics" href={growthHref + "/#tracks"}><span>Read lyrics</span> <span aria-hidden="true">→</span></Link>
         </div>
       </section>

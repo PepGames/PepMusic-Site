@@ -1,10 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { NetworkFooter } from "@/components/NetworkFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { PlayerProvider } from "@/components/player/Player";
 import { growth, growthDate, publicProjects, publicSingles } from "@/data/catalog";
 import "./globals.css";
 import "./treeline-archive.css";
 import "./treeline-lyrics.css";
+import "./player.css";
 
 const title = `PepMusic | ${growth.title} — ${growthDate}`;
 const description = `Read lyrics and credits for all ten songs on ${growth.title}, Pep’s new album ${growth.status === "upcoming" ? "coming" : "released"} ${growthDate}.`;
@@ -35,9 +37,12 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en"><body>
-      <SiteHeader projectSlugs={publicProjects.map(item => item.slug)} singleSlugs={publicSingles.map(item => item.slug)} />
-      {children}
-      <NetworkFooter />
+      <PlayerProvider cover={growth.artwork!} songs={growth.tracks!.map(({ slug, title, featuredArtists }) =>
+        ({ slug, title, guest: featuredArtists?.join(", ") }))}>
+        <SiteHeader projectSlugs={publicProjects.map(item => item.slug)} singleSlugs={publicSingles.map(item => item.slug)} />
+        {children}
+        <NetworkFooter />
+      </PlayerProvider>
     </body></html>
   );
 }

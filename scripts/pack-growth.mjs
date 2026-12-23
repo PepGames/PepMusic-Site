@@ -1,0 +1,131 @@
+import { execFile } from "node:child_process";
+import { isAbsolute } from "node:path";
+
+// Keep the media in memory. Do not include tool diagnostics or private file
+// paths in errors that the caller might display or log.
+function run(tool, args, input) {
+  return new Promise((resolve, reject) => {
+    const failed = () => reject(new Error(`${tool} failed during lossless packaging`));
+    const child = execFile(tool, ["-v", "error", ...args], {
+      encoding: "buffer", windowsHide: true, maxBuffer: 128 * 1024 * 1024,
+    }, (error, output, stderr) => {
+      if (error || stderr.length || !output.length) failed();
+      else resolve(output);
+    });
+    child.stdin.on("error", failed);
+    child.stdin.end(input);
+  });
+}
+
+async function probe(file, input) {
+  const result = await run("ffprobe", [
+    "-count_packets", "-show_entries",
+    "stream=codec_name,sample_rate,channels,bits_per_sample,bits_per_raw_sample,time_base,duration_ts",
+    "-of", "json", "-i", file,
+  ], input);
+  const { streams } = JSON.parse(result.toString());
+  if (streams.length !== 1) throw new Error("Expected one audio stream");
+  const stream = streams[0];
+  const rate = Number(stream.sample_rate);
+  const bits = stream.bits_per_sample || Number(stream.bits_per_raw_sample);
+  const samples = stream.duration_ts;
+  if (stream.channels !== 2 || ![16, 24].includes(bits) || !Number.isSafeInteger(rate) || rate <= 0 ||
+      stream.time_base !== `1/${rate}` || !Number.isSafeInteger(samples) || samples <= 0) {
+    throw new Error("Expected stereo 16-bit or 24-bit audio with an exact sample count");
+  }
+  return { codec: stream.codec_name, rate, bits, samples };
+}
+
+async function pcmHash(file, codec, input) {
+  const output = await run("ffmpeg", [
+    "-nostdin", "-xerror", "-i", file, "-map", "0:a:0",
+    "-c:a", codec, "-f", "hash", "-hash", "sha256", "pipe:1",
+  ], input);
+  const hash = output.toString().trim();
+  if (!/^SHA256=[a-f0-9]{64}$/.test(hash)) throw new Error("Missing decoded PCM hash");
+  return hash;
+}
+
+// Accept only the small, explicitly sized boxes produced by the muxer below.
+function boxes(data) {
+  const entries = [];
+  for (let start = 0; start < data.length;) {
+    const end = start + data.readUInt32BE(start);
+    if (end < start + 8 || end > data.length) throw new Error("Invalid MP4 box");
+    entries.push({ type: data.toString("ascii", start + 4, start + 8), start, end,
+      payload: data.subarray(start + 8, end) });
+    start = end;
+  }
+  return entries;
+}
+
+function splitFragments(data, rate, samples) {
+  const [ftyp, moov, ...media] = boxes(data);
+  if (ftyp?.type !== "ftyp" || moov?.type !== "moov" || !media.length || media.length % 2) {
+    throw new Error("Unexpected MP4 layout");
+  }
+  const init = data.subarray(0, moov.end);
+  const starts = [];
+  const chunks = [];
+  for (let i = 0; i < media.length; i += 2) {
+    const moof = media[i];
+    const mdat = media[i + 1];
+    if (moof.type !== "moof" || mdat.type !== "mdat" || !mdat.payload.length) {
+      throw new Error("Invalid audio fragment");
+    }
+    // Segment boundaries follow complete FLAC frames, not exact six-second intervals.
+    const traf = boxes(moof.payload).find(box => box.type === "traf");
+    const tfdt = traf && boxes(traf.payload).find(box => box.type === "tfdt")?.payload;
+    if (!tfdt || tfdt[0] > 1) throw new Error("Missing audio decode time");
+    const tick = tfdt[0] === 1 ? Number(tfdt.readBigUInt64BE(4)) : tfdt.readUInt32BE(4);
+    const seconds = tick / rate;
+    if (tick >= samples || (i === 0 ? tick !== 0 : seconds <= starts.at(-1))) {
+      throw new Error("Invalid audio decode time");
+    }
+    starts.push(seconds);
+    chunks.push(data.subarray(moof.start, mdat.end));
+  }
+  return { init, chunks, starts };
+}
+
+async function packTrack({ slug, path }) {
+  const { codec, rate, bits, samples } = await probe(path);
+  if (codec !== `pcm_s${bits}le`) throw new Error("Expected integer PCM WAV input");
+  const [data, original] = await Promise.all([
+    run("ffmpeg", [
+      "-nostdin", "-xerror", "-f", "wav", "-i", path, "-map", "0:a:0",
+      "-map_metadata", "-1", "-map_metadata:s:a", "-1", "-map_chapters", "-1",
+      "-c:a", "flac", "-strict", "experimental", "-fflags", "+bitexact",
+      "-movflags", "+empty_moov+default_base_moof+skip_trailer",
+      "-frag_duration", "6000000", "-f", "mp4", "pipe:1",
+    ]),
+    pcmHash(path, codec),
+  ]);
+  const [packed, decoded] = await Promise.all([
+    probe("pipe:0", data),
+    pcmHash("pipe:0", codec, data),
+  ]);
+  if (packed.codec !== "flac" || packed.rate !== rate || packed.bits !== bits ||
+      packed.samples !== samples || decoded !== original) {
+    throw new Error("Lossless audio verification failed");
+  }
+  return { slug, seconds: samples / rate, rate, bits, ...splitFragments(data, rate, samples) };
+}
+
+export async function packGrowth(sources) {
+  if (!Array.isArray(sources) || sources.length !== 10 ||
+      sources.some(s => typeof s?.slug !== "string" || !/^[a-z0-9-]+$/.test(s.slug) ||
+        typeof s.path !== "string" || !isAbsolute(s.path)) ||
+      new Set(sources.map(s => s.slug)).size !== sources.length) {
+    throw new Error("Expected ten uniquely identified tracks with absolute paths");
+  }
+  const tracks = [];
+  for (const source of sources) {
+    try {
+      tracks.push(await packTrack(source));
+    } catch (error) {
+      throw new Error(`Packaging ${source.slug} failed: ${error.message}`);
+    }
+  }
+  return tracks;
+}

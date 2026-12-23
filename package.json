@@ -9,7 +9,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "npx serve out",
-    "test": "npm run build && node --test tests/*.test.mjs",
+    "preview:growth": "npm run build && node --experimental-strip-types scripts/preview-growth.mjs",
+    "test": "npm run build && node --experimental-strip-types --test tests/*.test.mjs",
     "lint": "eslint . --ignore-pattern out --ignore-pattern .next"
   },
   "dependencies": {
