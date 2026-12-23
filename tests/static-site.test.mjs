@@ -116,7 +116,10 @@ test("homepage features Growth and links each release title and cover together",
   for (const [slug, title] of Object.entries(publicTitles)) {
     const link = library.match(new RegExp(`<a\\b[^>]*href="/${slug}/"[^>]*>([\\s\\S]*?)</a>`))?.[1] ?? "";
     const [beforeCover, cover] = link.split(/(<img\b[^>]*>)/);
-    assert.equal(visibleText(beforeCover).trim(), title, `Expected ${title} above its cover`);
+    assert.equal(visibleText(beforeCover).replace(/\s+/g, " ").trim(), title, `Expected ${title} above its cover`);
+    if (slug === "two-halves-and-two-paths") {
+      assert.match(beforeCover, /Two Halves\s*<br\s*\/?\s*>\s*and Two Paths/);
+    }
     assert.ok(cover?.includes(`src="/assets/releases/${slug}/cover.webp"`), `Wrong or missing cover for ${title}`);
   }
   assert.match(page, /PepUniverse/);
@@ -232,6 +235,19 @@ test("songbook and release pages lead directly to the available lyrics", async (
 
 test("YouTube videos keep their play buttons and labeled watch links with decorative icons", async () => {
   const channelUploads = {
+    "lift-off/interstellar": "UbyU1UfcF94",
+    "lift-off/keep-your-head-up": "rQHF0dwT3kE",
+    "lift-off/unapproachable": "ZJbI6j4Hpx8",
+    "lift-off/the-best": "Rgvr1hGZk2A",
+    "lift-off/soothe-my-soul": "ZYsne6yeakE",
+    "lift-off/dreams": "Mt1eflpPtf4",
+    "lift-off/no-pressure": "4RTOpJsmmvU",
+    "lift-off/take-me-away": "NVOzgUGuAy4",
+    "lift-off/the-fool": "tzurx0yIVko",
+    "lift-off/alone": "sGYuRmKjaAU",
+    "lift-off/phenomenon": "cu9wm3U9wDc",
+    "lift-off/me": "KIboTpvde98",
+    "lift-off/circles": "4CtODm7vc9Q",
     "two-halves-and-two-paths/work": "6Q34aHte16s",
     "two-halves-and-two-paths/my-crew": "MRyhGIYrpSA",
     "two-halves-and-two-paths/until-i-die": "NItcW523QXI",
@@ -253,8 +269,8 @@ test("YouTube videos keep their play buttons and labeled watch links with decora
     gho5t: "tpZKFNqpAgc",
     fumble: "pqerlrBTEs8",
   };
-  const songs = [...Object.keys(archiveTrackDates).filter(route => !route.startsWith("lift-off/")), ...Object.keys(singleLyrics)];
-  assert.equal(songs.length, 20);
+  const songs = [...Object.keys(archiveTrackDates), ...Object.keys(singleLyrics)];
+  assert.equal(songs.length, 33);
   assert.deepEqual(new Set(Object.keys(channelUploads)), new Set(songs));
   await access(new URL("assets/platforms/youtube.svg", root));
   for (const route of songs) {
@@ -347,15 +363,12 @@ test("public lyric data contains only the 43 approved files", async () => {
   assert.deepEqual(files.flat().sort(), [...Object.values(singleLyrics), ...Object.values(lyricRoutes).flatMap(Object.values)].sort());
 });
 
-test("preserves exact historical track dates and does not invent Lift Off videos", async () => {
+test("preserves exact historical track dates", async () => {
   assert.equal(Object.keys(archiveTrackDates).length, 29);
   for (const [route, releaseDate] of Object.entries(archiveTrackDates)) {
     const page = await html(`${route}/index.html`);
     const formattedDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${releaseDate}T00:00:00Z`));
     assert.match(page, new RegExp(formattedDate), `${route} is missing its exact release date`);
-    if (route.startsWith("lift-off/")) {
-      assert.doesNotMatch(page, /Open on YouTube/);
-    }
   }
 });
 

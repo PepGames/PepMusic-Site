@@ -39,7 +39,7 @@ export default function Home() {
         <h2 id="library-title"><Link href="/archive">Music</Link></h2>
         <nav aria-labelledby="library-title">{publicCatalog.map(release => (
           <Link href={"/" + release.slug} key={release.slug}>
-            <span>{release.title}</span>
+            <span>{release.slug === "two-halves-and-two-paths" ? <>Two Halves<br /> and Two Paths</> : release.title}</span>
             <Image unoptimized src={release.artwork!} alt="" width={88} height={88} />
           </Link>
         ))}</nav>
