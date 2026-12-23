@@ -1,0 +1,43 @@
+# Private playback delivery
+
+This is an offline implementation for staging. No cloud resources, routes, credentials or paid plans are configured here. Production operations belong in the private Infrastructure runbook. Keep the preview on loopback. Do not deploy the Node preview server.
+
+## Delivery contract
+
+Serve static pages independently. Only the exact HTTPS music host and the path `/__listen/*` are intended for this Worker. Disable public development URLs and public access to the bucket. No hostname-wide rewrite is needed. Keep keys, audio, databases, master paths and statistics out of Pages.
+
+| Binding | Purpose |
+| --- | --- |
+| `AUDIO` | Dedicated private R2 Standard bucket, read by the Worker |
+| `PEPMUSIC_REVISION` | One immutable, fully checked package prefix |
+| `PEPMUSIC_ENABLED` | Only `1` accepts playback requests |
+| `PEPMUSIC_PAUSED` | Optional comma-separated exact release/track slugs, applied to discovery, keys, parts and reports |
+| `SESSION_SECRET` | Worker secret consisting of 32 independently random bytes encoded as 64 hexadecimal characters |
+| `LIMITER` | Workers rate limiting binding. Start a staging trial at 120 requests per 60 seconds per key. Review multi-tab and shared-network behavior. |
+| `COUNTS` | Optional isolated D1 database initialized from [counts.sql](counts.sql). Without it playback works and no receipts are issued. |
+
+The client checks only loopback by default. A separate static build with `NEXT_PUBLIC_PEPMUSIC_STREAMING=1` opts the exact public HTTPS music origin into discovery. It has no effect on the album announcement.
+
+1. Once an upload is authorized, supply a private sink to `writeEncryptedCatalog` in `scripts/encrypted-catalog.mjs`. Use a fresh revision and the verified `packCatalog` iterator. The sink must await each successful write before proceeding. Keep the catalog index last. No uploader credentials belong in the player.
+2. Validate the complete object count, decrypt and check staged playback, then switch the revision. A partial prefix must stay unreferenced. Keep the last good prefix for rollback. A revision change invalidates sessions and may require a reload.
+3. Test per-track suspension, key rotation, a missing object, invalid sessions, a slow connection and unavailable counting before enabling the client. A paused recording stops receiving new data. A listener may have previously buffered audio. If a request covers other assets, review the lyric, artwork and video separately.
+4. For rollback disable delivery and revert the streaming build flag. To reverse a bad package, restore the previous verified revision. Retain any active suspensions. Keep private local play totals separate from any public counters.
+
+Requests use a signed six-hour, HTTP-only cookie. Shared song links stay permanent. The browser receives the means to play encrypted fragments. This discourages casual saving and prevents the release of master files. It cannot prevent a determined listener from capturing playable audio. No DRM provider is involved.
+
+The client measures five seconds of advancing playback. The Worker checks the receipt, session and elapsed time. A D1 transaction rejects duplicates and increments the UTC song total. Spent random identifiers contain no user or song data and are pruned on subsequent successful reports after expiration. Counts are estimates. Do not log credentials, headers or individual plays.
+
+## Capacity measured locally on December 23, 2026
+
+| Selection | Songs | Packaged audio | Full-play requests | Average MB per song |
+| --- | ---: | ---: | ---: | ---: |
+| Growth | 10 | 238.22 MB | 382 | 23.82 |
+| Whole catalog | 44 | 1,279.88 MB | 1,753 | 29.09 |
+
+The full package used 1,710 objects and 1,279,915,543 bytes including the index. Count one catalog request per discovery. A full play uses one request each for a key, initialization and counting, plus one per audio fragment. At 1,000 complete plays per day with one discovery each and a representative mix, budget about 40,841 Worker requests per day, 1.20 million R2 reads per 30 days and 29.1 GB of audio per day. This excludes other traffic, retries, seeks and abusive requests.
+
+The [Workers Free allowance](https://developers.cloudflare.com/workers/platform/pricing/) is 100,000 requests per day and 10 ms CPU per invocation. [R2 Standard](https://developers.cloudflare.com/r2/pricing/) includes 10 GB-month, one million writes and ten million reads monthly with free internet egress. [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) includes 100,000 rows written and five million read per day. Account-wide usage, actual CPU time, service availability, D1 indexes and traffic patterns still need checking. This estimate assumes spare capacity. Stop and reassess before buying a plan or incurring charges.
+
+## Device acceptance
+
+On an authorized HTTPS staging host test iPhone Safari and Android Chrome with screen lock, headphones, Bluetooth play/pause/skip, interruptions, switching apps, seeking, end-of-track advance, album changes, song sharing and resuming a saved position. Try both Wi-Fi and mobile data, including a recording at each source rate. Check errors and recovery after a session expires. Confirm a missing codec leaves the lyrics and YouTube options usable. Do not infer device support from desktop touch emulation.

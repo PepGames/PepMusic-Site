@@ -3,7 +3,7 @@ import { dirname, isAbsolute, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 
-function countFile(base) {
+export function countFile(base) {
   if (!base || !isAbsolute(base) || /^[\\/]{2}/.test(base)) {
     throw new Error("Expected a local application data directory.");
   }

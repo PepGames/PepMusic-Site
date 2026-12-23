@@ -35,7 +35,7 @@ export default function TreelineRelease({ release }: { release: CatalogItem }) {
                   {track.duration ? <small>{track.duration}</small> : null}
                 </div>
               );
-            return <li key={track.slug}>
+            return <li key={track.slug} id={track.slug}>
               <PlayTrack release={release.slug} slug={track.slug}>{row}</PlayTrack>
             </li>;
           })}</ol>

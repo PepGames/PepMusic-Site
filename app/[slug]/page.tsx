@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import TreelineLyrics from "@/components/TreelineLyrics";
 import TreelineRelease from "@/components/TreelineRelease";
-import { getPublicRelease, growth, growthDate, publicCatalog } from "@/data/catalog";
+import { getPublicRelease, growth, growthDescription, publicCatalog } from "@/data/catalog";
 
 type ReleasePageProps = { params: Promise<{ slug: string }> };
 
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: ReleasePageProps): Promise<Me
 
   const title = `${release.title} | PepMusic`;
   const description = release === growth
-    ? `Growth by Pep · ${growthDate}. Read the official lyrics, credits and album notes for all ten tracks.`
+    ? growthDescription
     : `${release.summary} Official music and release information from PepMusic.`;
   return {
     title,

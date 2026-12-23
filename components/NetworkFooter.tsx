@@ -14,6 +14,7 @@ export function NetworkFooter() {
       </nav>
       <nav className="legal-links" aria-label="Legal">
         <Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link>
+        <Link href="/terms/#takedown">Takedown requests</Link>
       </nav>
       <p>© 2026 Pep. All rights reserved.</p>
     </footer>

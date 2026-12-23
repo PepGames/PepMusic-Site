@@ -18,6 +18,10 @@ If Pep decides to restore any services, local commit `78d7f6e` contains the prev
 
 Music keeps the `/archive/` URL and shows the newest public year and release first, including upcoming releases. Year links such as `/archive/#2017` still select a specific year. Check both a direct visit and the return link from a release. Opening Music again should reset the year without interrupting playback.
 
+The homepage and Music both link to [All songs](http://127.0.0.1:4173/songs/). Search by song, release or guest. The list includes songs without recordings. Play all and Shuffle all use the available recordings in release order across the catalog. The player shares a permanent song page. May links to the bonus track on Lift Off. No playback credentials go in a shared URL.
+
+The header switch follows the device color scheme until a listener chooses light or dark. The browser stores that choice and one listening position locally. Resume, Start over and Clear saved position appear on the homepage and All songs on return. The player never starts on page load. Resuming a qualified stream keeps it counted. An unqualified stream needs five new seconds after a reload.
+
 The [local Videos page](http://127.0.0.1:4173/videos/) and corresponding lyric readers share the official music video IDs in `data/music-videos.ts`. The readers pair each video with its separate official audio upload from `data/catalog.ts`. When adding a video, verify the watch ID, duration and channel, match both public lyric and release slugs, and save the official thumbnail as `public/assets/videos/<track-slug>.jpg`. Update the video expectations in `tests/static-site.test.mjs`.
 
 Verify no YouTube connection occurs before a click. Play two videos in succession and check that only one iframe remains. Starting a video should pause PepMusic audio, and resuming the audio should close the video. The direct YouTube links are available if embedded playback fails.
@@ -40,7 +44,7 @@ Each release has its own queue. Opening lyrics or browsing the archive keeps pla
 
 ### Private preview play totals
 
-Run `npm run plays:local` in this checkout to see daily and all-time totals per song. It reads the local preview database even after the server stops. The database lives at `%LOCALAPPDATA%\PepMusic\preview-plays.sqlite`. Keep these test totals outside Git, the static export and any future public reporting system. There is no web page or HTTP read endpoint for counts.
+Run `npm run plays:dashboard` to refresh the private, offline snapshot at `%LOCALAPPDATA%\PepMusic\play-dashboard.html`. Open it from disk. The command reads the preview database without writing to it. Charts and filters work offline. `npm run plays:local` prints the same daily and all-time totals in the terminal. The database lives at `%LOCALAPPDATA%\PepMusic\preview-plays.sqlite`. Keep the snapshot and database out of Git, public files and any future public counts. The server exposes no read endpoint for counts.
 
 A stream counts once after five cumulative seconds of actual playback. Pausing, buffering, seeking and opening lyrics keep the same play. Skipped time earns no credit. Starting another stream resets the clock, including repeat, replay after the end, and switching tracks and returning. The counter does not identify individual listeners.
 
@@ -50,9 +54,17 @@ The preview issues a random one-use code with the audio key. The server accepts 
 
 The album is due December 24, 2026. The static site does not change on a timer.
 
-1. Verify the public uploads on Pep’s YouTube channel against the track list. Add only confirmed video IDs to the corresponding songs in `data/catalog.ts`.
-2. When the album is live, change Growth’s status to `released` and update the upcoming and video assertions in `tests/static-site.test.mjs`. Keep the external service exclusions in place.
-3. Run `npm test` and `npm run lint`, then check the homepage, archive, album, lyrics, video links and share metadata on the preview. The local player and private audio remain separate from the public release. Follow the Infrastructure deployment runbook when publication is authorized.
+1. Verify the official audio on [Pep’s channel](https://www.youtube.com/@PepMusicUniverse/videos). Supply `PEPMUSIC_GROWTH_YOUTUBE` to the build as a JSON object mapping confirmed track slugs to their 11-character YouTube IDs. Leave missing uploads out. Reused or malformed IDs fail validation. The filmed videos remain separate.
+2. Set `PEPMUSIC_GROWTH_RELEASED=1` only for a rehearsal or after publication is confirmed. Unset it or use `0` and rebuild to restore the announcement and hide staged IDs. Preserve the confirmed values across future builds. Neither switch enables public audio delivery.
+3. With the intended flags, run `npm test` and `npm run lint`. Restart the preview and check the homepage, Music, album, lyrics, video links and share metadata. Follow the private Infrastructure runbook when publication is authorized.
+
+## Release checks
+
+Use `npm run build` to export. The postbuild step hashes the exact scripts on each HTML page. Its policy applies alongside the HTTP headers. A bare `next build` skips the script checks. Verify that Pages serves the unmodified HTML and headers, that navigation and player controls work, and that the browser reports no blocked scripts.
+
+To pause a recording locally, set `PEPMUSIC_PAUSED` to a comma-separated list of exact release/track pairs and restart the preview. For example, `growth/light` hides that recording and skips packaging it. Lyrics and YouTube links stay separate. The Terms page and footer link to the rights contact. Confirm mail delivery before launch.
+
+See [delivery readiness](delivery/README.md) for the separate, disabled Worker, measured usage and physical-device checks.
 
 ## YouTube icon
 

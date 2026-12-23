@@ -1,15 +1,24 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Icon } from "./Icons";
 import { PlayerBar } from "./PlayerBar";
 import { makeQueue, advance, type Queue } from "./queue";
-import { type Recording, clock, openStream, supportsLossless } from "./stream";
+import { type Recording, clock, openStream } from "./stream";
+import { audioSource, canDiscover } from "./capabilities";
 import { buildLibrary, type Library, type Song, type Track } from "./library";
+import { readBookmark, saveBookmark, type SavedSong } from "./bookmark";
 
 type Player = {
   library: Library;
+  allTracks: Track[];
+  isAll: boolean;
+  startAll: (index: number, shuffle?: boolean) => void;
+  saved: SavedSong | null;
+  continueSong: (restart?: boolean) => void;
+  dismiss: () => void;
   current?: Track;
   playing: boolean;
   start: (release: string, index: number, shuffle?: boolean) => void;
@@ -25,8 +34,11 @@ export function PlayerProvider({ children, songs }: { children: ReactNode; songs
   const audio = useRef<HTMLAudioElement>(null);
   const dispose = useRef<(() => void) | null>(null);
   const [library, setLibrary] = useState<Library>({});
-  const [release, setRelease] = useState("");
-  const tracks = library[release] ?? [];
+  const [saved, setSaved] = useState<SavedSong | null>(null);
+  const [release, setRelease] = useState<string | null>(null);
+  const allTracks = useMemo(() => Object.values(library).flat(), [library]);
+  // A null release keeps a catalog queue active across release boundaries.
+  const tracks = release === null ? allTracks : library[release];
   const [issue, setIssue] = useState<string>();
   const [queue, setQueue] = useState<Queue | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -35,8 +47,8 @@ export function PlayerProvider({ children, songs }: { children: ReactNode; songs
   const current = queue ? tracks[queue.order[queue.position]] : undefined;
 
   useEffect(() => {
-    // The static site has no audio service. Opt in only on the loopback server.
-    if (location.hostname !== "127.0.0.1") return;
+    // Published builds have to opt in, and only the exact HTTPS origin may do so.
+    if (!canDiscover(location, process.env.NEXT_PUBLIC_PEPMUSIC_STREAMING)) return;
     const controller = new AbortController();
     async function discover() {
       const response = await fetch("/__listen/catalog.json", { signal: controller.signal, cache: "no-store" });
@@ -44,14 +56,16 @@ export function PlayerProvider({ children, songs }: { children: ReactNode; songs
       if (!response.ok) throw new Error();
       const { tracks: versions }: { tracks: Recording[] } = await response.json();
       const available = buildLibrary(songs, versions);
-      if (!supportsLossless()) {
-        setIssue("This browser can’t play the lossless preview. Open this page in desktop Chrome.");
+      if (!audioSource(window)) {
+        setIssue("This browser can’t play lossless audio here. Try desktop Chrome.");
         return;
       }
+      if (controller.signal.aborted) return;
+      setSaved(readBookmark(Object.values(available).flat()));
       setLibrary(available);
     }
     discover().catch(() => {
-      if (!controller.signal.aborted) setIssue("Couldn’t load the local recordings. Refresh to reconnect.");
+      if (!controller.signal.aborted) setIssue("Couldn’t load the recordings. Refresh to reconnect.");
     });
     return () => controller.abort();
   }, [songs]);
@@ -77,15 +91,18 @@ export function PlayerProvider({ children, songs }: { children: ReactNode; songs
     });
   }
 
-  function play(next: Queue, album = release) {
+  function play(next: Queue, album = release, bookmark?: SavedSong) {
     const element = audio.current!;
-    const track = library[album][next.order[next.position]];
+    const list = album === null ? allTracks : library[album];
+    const track = list?.[next.order[next.position]];
+    if (!track) return;
     dispose.current?.();
+    setSaved(null);
     setRelease(album);
     setQueue(next);
     setError(false);
     setLoading(true);
-    dispose.current = openStream(element, track, failed);
+    dispose.current = openStream(element, track, failed, album === null, bookmark);
     resume();
   }
 
@@ -98,6 +115,25 @@ export function PlayerProvider({ children, songs }: { children: ReactNode; songs
 
   function start(album: string, first: number, shuffle = false) {
     play(makeQueue(library[album].length, first, shuffle), album);
+  }
+
+  function startAll(first: number, shuffle = false) {
+    play(makeQueue(allTracks.length, first, shuffle), null);
+  }
+
+  function continueSong(restart = false) {
+    if (!saved) return;
+    const album = saved.all ? null : saved.track.release;
+    const list = album === null ? allTracks : library[album];
+    const index = list.indexOf(saved.track);
+    if (index < 0) return;
+    if (restart) saveBookmark(null);
+    play(makeQueue(list.length, index, false), album, restart ? undefined : saved);
+  }
+
+  function dismiss() {
+    saveBookmark(null);
+    setSaved(null);
   }
 
   function step(direction: 1 | -1, automatic = false) {
@@ -138,23 +174,66 @@ export function PlayerProvider({ children, songs }: { children: ReactNode; songs
     };
   });
 
-  const available = Object.keys(library).length > 0;
-  const player = available || issue ? { library, current, playing, start, toggle, pause, issue } : null;
+  const available = allTracks.length > 0;
+  const isAll = release === null && !!queue;
+  const player = available || issue ? {
+    library, allTracks, isAll, current, playing, start, startAll, toggle, pause, issue,
+    saved, continueSong, dismiss,
+  } : null;
   return <Context.Provider value={player}>
     {children}
     {available && <audio ref={audio} preload="none"
-      onEnded={() => step(1, true)}
+      onEnded={() => { saveBookmark(null); step(1, true); }}
       onWaiting={() => setLoading(true)}
       onPlaying={() => setLoading(false)}
       onPause={event => { if (event.currentTarget.paused && !event.currentTarget.ended) setPlaying(false); }}
       onPlay={() => setPlaying(true)}
     />}
     {queue && current && <PlayerBar
-      {...{ audio, tracks, current, queue, setQueue, playing, loading, error, play, step, toggle }}
+      {...{ audio, tracks, isAll, current, queue, setQueue, playing, loading, error, play, step, toggle }}
       seek={time => { audio.current!.currentTime = time; }}
       setLevel={level => { audio.current!.volume = level; }}
     />}
   </Context.Provider>;
+}
+
+export function CatalogActions() {
+  const player = usePlayer();
+  if (!player) return null;
+  if (player.issue) return <p className="local-issue" role="status">{player.issue}</p>;
+  const { isAll, playing, startAll, toggle, allTracks } = player;
+  return <div className="catalog-actions">
+    <button type="button" className="listen-primary" onClick={() => isAll ? toggle() : startAll(0)}>
+      <Icon name={isAll && playing ? "pause" : "play"} />
+      {isAll ? (playing ? "Pause" : "Resume") : "Play all"}
+    </button>
+    <button type="button" className="listen-shuffle" onClick={() => startAll(Math.floor(Math.random() * allTracks.length), true)}>
+      <Icon name="shuffle" /> Shuffle all
+    </button>
+  </div>;
+}
+
+export function ContinueListening() {
+  const player = usePlayer();
+  if (!player?.saved) return null;
+  const { track, offset } = player.saved;
+  return <aside className="continue-listening" aria-label="Continue listening">
+    <Image src={track.cover} alt="" width={54} height={54} unoptimized />
+    <div className="continue-title">
+      <span>Continue listening</span>
+      <strong>{track.title}</strong>
+      <span>{clock(Math.floor(offset))} of {clock(track.seconds)}</span>
+    </div>
+    <div className="continue-actions">
+      <button type="button" className="listen-primary" onClick={() => player.continueSong()}>
+        <Icon name="play" /> Resume
+      </button>
+      <button type="button" onClick={() => player.continueSong(true)}>Start over</button>
+    </div>
+    <button type="button" className="continue-clear" aria-label="Clear saved position" title="Clear saved position" onClick={player.dismiss}>
+      <Icon name="close" />
+    </button>
+  </aside>;
 }
 
 export function AlbumActions({ release, home = false, ep = false }: {
@@ -166,7 +245,7 @@ export function AlbumActions({ release, home = false, ep = false }: {
   const { library, start, toggle, playing } = player;
   const tracks = library[release];
   if (!tracks?.length) return null;
-  const current = player.current?.release === release;
+  const current = !player.isAll && player.current?.release === release;
   const shuffle = () => start(release, Math.floor(Math.random() * tracks.length), true);
   return <div className="album-actions">
     <button type="button" className="listen-primary" onClick={() => current ? toggle() : start(release, 0)}>

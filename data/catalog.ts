@@ -109,6 +109,11 @@ function songCredits(beatProducer: string | string[], mixingAndMastering: string
 const pepLyricsCredit: Credit[] = [{ role: "Lyrics", name: "Pep" }];
 
 const growthReleaseDate = "2026-12-24";
+// Static exports never change on a timer. Only an explicit build can switch the copy.
+const growthReleaseFlag = process.env.PEPMUSIC_GROWTH_RELEASED ?? "0";
+if (growthReleaseFlag !== "0" && growthReleaseFlag !== "1") {
+  throw new Error("PEPMUSIC_GROWTH_RELEASED must be 0 or 1.");
+}
 
 function growthTrack(
   slug: string,
@@ -132,7 +137,7 @@ export const catalog: CatalogItem[] = [
     artist: "Pep",
     kind: "album",
     visibility: "public",
-    status: "upcoming",
+    status: growthReleaseFlag === "1" ? "released" : "upcoming",
     year: 2026,
     releaseDate: growthReleaseDate,
     artwork: "/assets/releases/growth/cover.webp",
@@ -420,6 +425,40 @@ export const catalog: CatalogItem[] = [
   })),
 ];
 
+// This optional server-side setting maps track slugs to confirmed official audio IDs.
+// Keep staged uploads out of every public export until the release switch is on.
+function addGrowthAudio(raw: string | undefined) {
+  if (!raw) return;
+  let uploads: unknown;
+  try {
+    uploads = JSON.parse(raw);
+  } catch {
+    throw new Error("PEPMUSIC_GROWTH_YOUTUBE must be a JSON object.");
+  }
+  if (!uploads || typeof uploads !== "object" || Array.isArray(uploads)) {
+    throw new Error("PEPMUSIC_GROWTH_YOUTUBE must be a JSON object.");
+  }
+  const album = catalog.find(item => item.slug === "growth")!;
+  const used = new Set<string>();
+  for (const item of catalog) {
+    if (item.video) used.add(item.video.id);
+    for (const track of item.tracks ?? []) if (track.video) used.add(track.video.id);
+  }
+  for (const [slug, id] of Object.entries(uploads)) {
+    const track = album.tracks?.find(track => track.slug === slug);
+    if (!track) throw new Error("Unknown Growth track in PEPMUSIC_GROWTH_YOUTUBE.");
+    if (typeof id !== "string" || !/^[A-Za-z0-9_-]{11}$/.test(id)) {
+      throw new Error(`Invalid YouTube ID for growth/${slug}.`);
+    }
+    if (used.has(id)) throw new Error(`Duplicate YouTube ID for growth/${slug}.`);
+    used.add(id);
+    if (album.status === "released") {
+      track.video = { id, title: `${track.title} by Pep` };
+      track.sources = [{ provider: "official-channel", url: `https://www.youtube.com/watch?v=${id}`, note: "PepMusicUniverse official audio." }];
+    }
+  }
+}
+
 function validateCatalog(items: CatalogItem[]) {
   const errors: string[] = [];
   const slugs = new Set<string>();
@@ -474,6 +513,7 @@ function validateCatalog(items: CatalogItem[]) {
   if (errors.length) throw new Error(`Invalid PepMusic catalog:\n${errors.join("\n")}`);
 }
 
+addGrowthAudio(process.env.PEPMUSIC_GROWTH_YOUTUBE);
 validateCatalog(catalog);
 
 export const publicCatalog = catalog
@@ -484,6 +524,7 @@ export const publicProjects = publicCatalog.filter((item) => item.kind === "albu
 export const growth = publicProjects.find((item) => item.slug === "growth")!;
 export const growthDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" })
   .format(new Date(growthReleaseDate));
+export const growthDescription = `${growth.title} by ${growth.artist}, ${growth.status === "upcoming" ? "coming" : "released"} ${growthDate}. Read the official lyrics, credits and album notes for all ten tracks.`;
 export const publicSingles = publicCatalog.filter((item) => item.kind === "single");
 export const archiveCatalog = publicCatalog.filter((item) => item.status === "archive");
 export const publicLyricTracks = publicCatalog.flatMap((release) =>

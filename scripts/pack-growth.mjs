@@ -21,7 +21,10 @@ function privateFile(path) {
 
 // A private map selects available recordings. The public catalog controls
 // their identifiers and order, even if the map is partial or out of order.
-export function readSources(path) {
+export function readSources(path, paused = new Set()) {
+  for (const slug of paused) {
+    if (!catalog.includes(slug)) throw new Error("Unknown paused recording");
+  }
   const manifest = privateFile(path);
   if (extname(manifest).toLowerCase() !== ".json") throw new Error("Expected a JSON track map");
   const entries = JSON.parse(readFileSync(manifest, "utf8").replace(/^\uFEFF/, ""));
@@ -38,13 +41,18 @@ export function readSources(path) {
   for (const entry of entries) {
     const slug = legacy ? "growth/" + entry.slug : entry?.slug;
     if (!catalog.includes(slug) || selected.has(slug)) throw new Error("Invalid or duplicate recording");
+    // A suspended recording may already have been removed from disk.
+    if (paused.has(slug)) {
+      selected.set(slug, null);
+      continue;
+    }
     const file = privateFile(entry.path);
     const format = formats.get(extname(file).toLowerCase());
     if (!format || files.has(file)) throw new Error("Unsupported or duplicate master");
     files.add(file);
     selected.set(slug, { slug, path: file, format });
   }
-  return catalog.filter(slug => selected.has(slug)).map(slug => selected.get(slug));
+  return catalog.map(slug => selected.get(slug)).filter(Boolean);
 }
 
 // Keep the media in memory. Do not include tool diagnostics or private file
@@ -161,8 +169,8 @@ async function packTrack({ slug, path, format }) {
 
 // Give the server one verified track at a time so only the encrypted
 // fragments of previous songs remain resident.
-export async function* packCatalog(manifest) {
-  for (const source of readSources(manifest)) {
+export async function* packCatalog(manifest, paused) {
+  for (const source of readSources(manifest, paused)) {
     try {
       yield await packTrack(source);
     } catch (error) {

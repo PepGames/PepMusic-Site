@@ -8,6 +8,11 @@ import "./globals.css";
 import "./treeline-archive.css";
 import "./treeline-lyrics.css";
 import "./player.css";
+import "./library.css";
+import "./theme.css";
+
+// Run before first paint. The export includes this fixed script in each page's CSP.
+const firstTheme = `(()=>{let t;try{t=localStorage.getItem('pepmusic.theme')}catch{}document.documentElement.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'})()`;
 
 const title = `PepMusic | ${growth.title} — ${growthDate}`;
 const description = `Read lyrics and credits for all ten songs on ${growth.title}, Pep’s new album ${growth.status === "upcoming" ? "coming" : "released"} ${growthDate}.`;
@@ -37,7 +42,9 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en"><body>
+    <html lang="en" suppressHydrationWarning>
+    <head><script dangerouslySetInnerHTML={{ __html: firstTheme }} /></head>
+    <body>
       <PlayerProvider songs={playerSongs(publicCatalog)}>
         <SiteHeader projectSlugs={publicProjects.map(item => item.slug)} singleSlugs={publicSingles.map(item => item.slug)} />
         {children}

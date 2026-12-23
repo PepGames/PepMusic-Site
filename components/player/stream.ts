@@ -1,4 +1,6 @@
 import { watchPlayback } from "./play-count";
+import { watchBookmark, type SavedSong } from "./bookmark";
+import { audioSource, mime } from "./capabilities";
 
 export type Recording = {
   slug: string;
@@ -8,34 +10,42 @@ export type Recording = {
   starts: number[];
 };
 
-export const mime = 'audio/mp4; codecs="flac"';
-
 export function clock(seconds: number) {
   const value = Math.round(seconds);
   return Math.floor(value / 60) + ":" + String(value % 60).padStart(2, "0");
 }
 
-export function supportsLossless() {
-  return Boolean(window.MediaSource?.isTypeSupported(mime) && window.crypto?.subtle);
-}
-
 // Only the active track gets a playback session. The original file is never
 // served. This deters casual saving, but a listener still has access to audio.
-export function openStream(audio: HTMLAudioElement, track: Recording, fail: () => void) {
-  const source = new MediaSource();
+export function openStream(audio: HTMLAudioElement, track: Recording, fail: () => void, all: boolean, saved?: SavedSong) {
+  const { Source, managed } = audioSource(window)!;
+  const source = new Source();
+  // Safari requires this when ManagedMediaSource has no AirPlay alternative.
+  if (managed) audio.disableRemotePlayback = true;
   const url = URL.createObjectURL(source);
   const controller = new AbortController();
   const { signal } = controller;
+  const markCounted = watchBookmark(audio, signal, track.slug, all, saved?.counted ?? false);
   let buffer: SourceBuffer;
   let key: CryptoKey;
   let busy = false;
+  let renewed = false;
 
   async function fetchBytes(part: string) {
-    const response = await fetch("/__listen/" + track.slug + "/" + part, { cache: "no-store", signal });
+    const url = "/__listen/" + track.slug + "/" + part;
+    let response = await fetch(url, { cache: "no-store", signal });
+    // A tab may have slept past the playback session. Refresh it once, without
+    // changing the public song URL or silently retrying denied recordings.
+    if (response.status === 403 && !renewed) {
+      renewed = true;
+      const refresh = await fetch("/__listen/catalog.json", { cache: "no-store", signal });
+      if (refresh.ok) response = await fetch(url, { cache: "no-store", signal });
+    }
     if (!response.ok) throw new Error("Playback unavailable");
     const receipt = part === "key" && response.headers.get("X-Play-Receipt");
-    if (receipt && !signal.aborted) {
+    if (receipt && !signal.aborted && !saved?.counted) {
       watchPlayback(audio, signal, () => {
+        markCounted();
         // Let a qualified play finish reporting across track changes.
         // Losing a count must never interrupt the music.
         void fetch("/__listen/play", {
@@ -75,7 +85,8 @@ export function openStream(audio: HTMLAudioElement, track: Recording, fail: () =
   // request does not force every intervening segment to load.
   function pump() {
     if (signal.aborted || busy || !buffer || buffer.updating || source.readyState === "closed") return;
-    const now = audio.currentTime;
+    if (managed && "streaming" in source && !source.streaming && !audio.seeking) return;
+    const now = audio.readyState === 0 && saved ? saved.offset : audio.currentTime;
     const starts = track.starts;
     let current = 0;
     while (current + 1 < starts.length && starts[current + 1] <= now) current++;
@@ -97,6 +108,7 @@ export function openStream(audio: HTMLAudioElement, track: Recording, fail: () =
     source.duration = track.seconds;
     buffer.addEventListener("error", failed, { signal });
     buffer.addEventListener("updateend", pump, { signal });
+    if (managed) buffer.addEventListener("bufferedchange", pump, { signal });
     busy = true;
     key = await crypto.subtle.importKey("raw", await fetchBytes("key"), "AES-GCM", false, ["decrypt"]);
     await append("init");
@@ -104,9 +116,15 @@ export function openStream(audio: HTMLAudioElement, track: Recording, fail: () =
   }
 
   source.addEventListener("sourceopen", () => { start().catch(failed); }, { once: true, signal });
+  if (managed) source.addEventListener("startstreaming", pump, { signal });
   audio.addEventListener("error", failed, { signal });
   audio.addEventListener("timeupdate", pump, { signal });
   audio.addEventListener("seeking", pump, { signal });
+  if (saved) {
+    audio.addEventListener("loadedmetadata", () => {
+      audio.currentTime = saved.offset;
+    }, { signal, once: true });
+  }
   audio.src = url;
   return () => {
     controller.abort();

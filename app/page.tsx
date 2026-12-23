@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { AlbumNotes } from "@/components/AlbumNotes";
-import { AlbumActions } from "@/components/player/Player";
+import { AlbumActions, CatalogActions, ContinueListening } from "@/components/player/Player";
 import { growth, growthDate, publicCatalog } from "@/data/catalog";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -36,7 +36,12 @@ export default function Home() {
         </div>
       </section>
       <section className="home-library" id="music" aria-labelledby="library-title">
-        <h2 id="library-title"><Link href="/archive">Music</Link></h2>
+        <div className="library-tools">
+          <h2 id="library-title"><Link href="/archive">Music</Link></h2>
+          <Link href="/songs">All songs <span aria-hidden="true">→</span></Link>
+          <CatalogActions />
+        </div>
+        <ContinueListening />
         <nav aria-labelledby="library-title">{publicCatalog.map(release => (
           <Link href={"/" + release.slug} key={release.slug}>
             <span>{release.slug === "two-halves-and-two-paths" ? <>Two Halves<br /> and Two Paths</> : release.title}</span>

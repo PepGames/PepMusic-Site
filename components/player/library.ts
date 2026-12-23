@@ -15,6 +15,14 @@ export type Song = {
 export type Track = Song & Recording;
 export type Library = Record<string, Track[]>;
 
+export function songPath(track: Song) {
+  return track.lyrics ?? "/" + track.release + "/#" + track.slug.split("/")[1];
+}
+
+export function shareUrl(track: Song) {
+  return "https://music.pepuniverse.com" + songPath(track);
+}
+
 // Only public display data goes to the player. The server's master map stays private.
 export function playerSongs(catalog: CatalogItem[]): Song[] {
   return catalog.filter(release => release.visibility === "public").flatMap(release => {

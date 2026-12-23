@@ -1,9 +1,10 @@
 // Local playback preview only. Reload the server after rebuilding the static export.
-import { randomBytes, createCipheriv } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { packCatalog } from "./pack-growth.mjs";
+import { parsePaused, writeEncryptedCatalog } from "./encrypted-catalog.mjs";
 import { openPlayCounts } from "./play-counts.mjs";
 import { playReceipts } from "./play-receipts.mjs";
 
@@ -23,26 +24,15 @@ function sourceMap() {
   return existsSync(catalog) ? catalog : join(dir, "growth-sources.json");
 }
 
-// WebCrypto expects the tag after the ciphertext. Each fragment has its own IV.
-function encrypt(key, bytes) {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, iv);
-  return Buffer.concat([iv, cipher.update(bytes), cipher.final(), cipher.getAuthTag()]);
-}
-
 async function prepareAudio() {
   const audio = new Map();
-  const tracks = [];
-  for await (const { slug, seconds, rate, bits, starts, init, chunks } of packCatalog(sourceMap())) {
-    const path = `/__listen/${slug}/`;
-    const key = randomBytes(32);
-    audio.set(path + "key", key);
-    audio.set(path + "init", encrypt(key, init));
-    chunks.forEach((bytes, i) => audio.set(path + i, encrypt(key, bytes)));
-    tracks.push({ slug, seconds, rate, bits, starts });
-  }
-  audio.set("/__listen/catalog.json", Buffer.from(JSON.stringify({ tracks })));
-  return { audio, count: tracks.length };
+  const paused = parsePaused(process.env.PEPMUSIC_PAUSED);
+  const revision = "local";
+  const stats = await writeEncryptedCatalog(packCatalog(sourceMap(), paused), {
+    revision, paused,
+    put(name, bytes) { audio.set("/__listen/" + name.slice(revision.length + 1), bytes); },
+  });
+  return { audio, stats };
 }
 
 const types = new Map(Object.entries({
@@ -146,7 +136,7 @@ function preview(pages, audio, receipts) {
 
 try {
   const pages = loadExport();
-  const { audio, count } = await prepareAudio();
+  const { audio, stats } = await prepareAudio();
   let counts;
   try {
     counts = openPlayCounts();
@@ -159,10 +149,13 @@ try {
     console.error("Cannot start loopback preview.", error.code);
     process.exitCode = 1;
   });
-  server.listen(port, host, () => console.log(`Catalog preview ready at ${endpoint.origin}/archive/ (${count} tracks verified lossless)`));
+  server.listen(port, host, () => {
+    console.log("Lossless package totals", JSON.stringify(stats));
+    console.log(`Catalog preview ready at ${endpoint.origin}/archive/ (${stats.catalog.tracks} tracks verified lossless)`);
+  });
 } catch (error) {
   const failed = /^Packaging ([a-z0-9-]+\/[a-z0-9-]+) failed:/.exec(error.message);
   if (failed) console.error(`Lossless packaging failed for ${failed[1]}.`);
-  console.error("Check PORT, the out/ build, FFmpeg, the local track map and the WAV or AIFF files.");
+  console.error("Check PORT, PEPMUSIC_PAUSED, the out/ build, FFmpeg, the local track map and the WAV or AIFF files.");
   process.exitCode = 1;
 }

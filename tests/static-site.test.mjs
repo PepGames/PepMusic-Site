@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { access, readFile, readdir } from "node:fs/promises";
 import test from "node:test";
+import { catalog, growth } from "../data/catalog.ts";
 
 const root = new URL("../out/", import.meta.url);
 const publicTitles = {
@@ -8,7 +9,10 @@ const publicTitles = {
   achievement: "Achievement", mistakes: "Mistakes!", gho5t: "GHO5T", fumble: "Fumble",
 };
 const publicSlugs = Object.keys(publicTitles);
-const hiddenSlugs = ["done", "jaded", "gh05t", "fumble-remix", "work", "my-crew", "how-u-feel-snippet"];
+const retiredAliases = ["done", "jaded", "gh05t", "fumble-remix"];
+const privateSlugs = catalog.filter(item => item.visibility !== "public").map(item => item.slug);
+const deniedRoots = new Set([...privateSlugs, ...retiredAliases]);
+const upcoming = growth.status === "upcoming";
 const growthTracks = ["light", "wambam", "timepiece", "tale-or-maid", "hml", "shoot-me-down", "had-enough", "luck", "much-to-lose", "goat"];
 const lyricRoutes = {
   growth: Object.fromEntries(growthTracks.map((slug) => [slug, `growth/${slug}.txt`])),
@@ -73,6 +77,7 @@ test("exports every approved release and legal route", async () => {
   await access(new URL("privacy/index.html", root));
   await access(new URL("terms/index.html", root));
   await access(new URL("archive/index.html", root));
+  await access(new URL("songs/index.html", root));
   await access(new URL("videos/index.html", root));
   await access(new URL("lyrics/index.html", root));
   await access(new URL("404.html", root));
@@ -82,20 +87,41 @@ test("exports and indexes all 39 approved album tracks and excludes hidden route
   assert.equal(albumLyrics.length, 39);
   const sitemap = await html("sitemap.xml");
   const paths = new Set(Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), ([, url]) => new URL(url).pathname.replace(/\/$/, "")));
-  assert.ok(paths.has("/videos"), "Missing videos page from sitemap");
+  for (const page of ["videos", "songs", ...publicSlugs]) assert.ok(paths.has(`/${page}`), `Missing sitemap entry for ${page}`);
   for (const [route] of albumLyrics) {
     await access(new URL(`${route}/index.html`, root));
     assert.ok(paths.has(`/${route}`), `Missing sitemap entry for ${route}`);
   }
-  for (const slug of hiddenSlugs) {
-    await assert.rejects(access(new URL(`${slug}/index.html`, root)));
-    assert.ok(!paths.has(`/${slug}`), `Unexpected sitemap entry for ${slug}`);
+  for (const path of paths) {
+    assert.ok(!deniedRoots.has(decodeURIComponent(path).split("/")[1]), `Unexpected sitemap entry for ${path}`);
+  }
+});
+
+test("private releases and retired aliases stay out of exported routes, assets and text payloads", async () => {
+  // Work and My Crew have approved lyric pages nested under their EP. Only their
+  // standalone paths and standalone artwork are private.
+  const names = [...deniedRoots].join("|");
+  const artifact = new RegExp(`^(?:assets/releases/)?(?:${names})(?:[/.]|$)`, "i");
+  const route = new RegExp(String.raw`(?:^|["'\s(<>=])(?:(?:https?:)?//music\.pepuniverse\.com)?/(?:assets/releases/)?(?:${names})(?=$|[/#?."'\\\s<>])`, "i");
+  const trackNames = new Set(albumLyrics.map(([path]) => path.split("/")[1]));
+  const privateOnly = privateSlugs.filter(slug => !trackNames.has(slug));
+  for (const file of await readdir(root, { recursive: true })) {
+    const path = file.replaceAll("\\", "/");
+    assert.ok(!artifact.test(path), `Unexpected exported artifact ${path}`);
+    if (!/\.(?:html|js|json|txt|xml|css|rsc)$/i.test(path)) continue;
+    const text = (await html(path)).replace(/\\(?:\/|u002f)/gi, "/");
+    assert.ok(!route.test(text), `${path} references a private or retired release route`);
+    assert.ok(!text.includes("hidden-review"), `${path} contains private catalog data`);
+    for (const slug of privateOnly) {
+      assert.ok(!text.includes(`"${slug}"`) && !text.includes(`\\"${slug}\\"`), `${path} contains private release data for ${slug}`);
+    }
   }
 });
 
 test("the header links to Music, Videos and Lyrics in order across the site", async () => {
-  for (const path of ["index.html", "archive/index.html", "videos/index.html", "lyrics/index.html", "growth/index.html", "mistakes/index.html"]) {
+  for (const path of ["index.html", "archive/index.html", "songs/index.html", "videos/index.html", "lyrics/index.html", "growth/index.html", "mistakes/index.html"]) {
     const page = await html(path);
+    assert.match(page.split("</head>")[0], /<script>[^<]*pepmusic\.theme[^<]*<\/script>/, path);
     const nav = page.match(/<header\b[^>]*>[\s\S]*?<nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
     const links = Array.from(nav.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g),
       ([, href, label]) => [visibleText(label).trim(), href]);
@@ -110,9 +136,13 @@ test("homepage features Growth and links each release title and cover together",
   const album = spotlight.match(/<a\b[^>]*href="\/growth\/?"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
   assert.match(album, />\s*Featured\s*</);
   assert.match(visibleText(album), /Growth/);
+  assert.match(visibleText(album), upcoming ? /Coming December 24, 2026/ : /New album/);
   assert.doesNotMatch(main, /Featured EP|class="listening"|id="listen-title"/i);
   const library = main.match(/<section\b[^>]*class="home-library"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? "";
-  assert.match(library, /<a\b[^>]*href="\/archive\/"[^>]*>Music<\/a>/);
+  const tools = library.split("<nav")[0];
+  assert.match(tools, /class="library-tools"/);
+  assert.match(tools, /<a\b[^>]*href="\/archive\/"[^>]*>Music<\/a>/);
+  assert.match(tools, /<a\b[^>]*href="\/songs\/"[^>]*>All songs/);
   for (const [slug, title] of Object.entries(publicTitles)) {
     const link = library.match(new RegExp(`<a\\b[^>]*href="/${slug}/"[^>]*>([\\s\\S]*?)</a>`))?.[1] ?? "";
     const [beforeCover, cover] = link.split(/(<img\b[^>]*>)/);
@@ -130,8 +160,9 @@ test("homepage features Growth and links each release title and cover together",
   assert.doesNotMatch(page, /Hear the archive/);
 });
 
-test("Music opens on upcoming Growth and lists the newest releases first within each year", async () => {
+test("Music opens on Growth and lists the newest releases first within each year", async () => {
   const page = await html("archive/index.html");
+  assert.match(page, /<h1>Through the years<\/h1>\s*<a\b[^>]*href="\/songs\/"[^>]*>All songs/);
   const years = Array.from(page.matchAll(/<section\b[^>]*\bid="(\d{4})"[^>]*>([\s\S]*?)<\/section>/g));
   const releases = {
     2026: ["growth"],
@@ -140,7 +171,7 @@ test("Music opens on upcoming Growth and lists the newest releases first within 
     2017: ["the-descent", "lift-off"],
   };
   assert.deepEqual(years.map(([, year]) => year), ["2026", "2022", "2018", "2017"]);
-  assert.match(years[0][2], /<h3>Upcoming<\/h3>[\s\S]*?href="\/growth\/"/);
+  assert.match(years[0][2], upcoming ? /<h3>Upcoming<\/h3>/ : /<h3>The releases<\/h3>/);
   for (const [, year, content] of years) {
     for (const option of Object.keys(releases)) assert.ok(content.includes(`href="#${option}"`));
     const list = content.match(/<ul\b[^>]*>([\s\S]*?)<\/ul>/)?.[1] ?? "";
@@ -150,6 +181,18 @@ test("Music opens on upcoming Growth and lists the newest releases first within 
     assert.equal(featured, releases[year][0], `Unexpected featured release for ${year}`);
   }
   assert.deepEqual(new Set(Object.values(releases).flat()), new Set(publicSlugs));
+});
+
+test("All songs lists every song, including the bonus track without a lyric page", async () => {
+  const page = await html("songs/index.html");
+  const main = page.match(/<main\b[\s\S]*?<\/main>/)?.[0] ?? "";
+  assert.match(main, /<h1>All songs<\/h1>/);
+  assert.match(main, /<input\b[^>]*type="search"[^>]*aria-label="Search songs, releases or guests"/);
+  const expected = [...albumLyrics, ...Object.entries(singleLyrics)].map(([route]) => `/${route}/`);
+  const titles = Array.from(main.matchAll(/<div class="song-info"><a\b[^>]*href="([^"]+)"/g), ([, href]) => href);
+  const lyrics = Array.from(main.matchAll(/<a\b(?=[^>]*class="song-lyrics")[^>]*href="([^"]+)"/g), ([, href]) => href);
+  assert.deepEqual(titles.sort(), [...expected, "/lift-off/#may"].sort());
+  assert.deepEqual(lyrics.sort(), expected.sort());
 });
 
 test("official music videos have local posters, click-to-play buttons and matching song links", async () => {
@@ -209,11 +252,14 @@ test("announces Growth and links to all ten approved songs in album order", asyn
   for (const page of [home, await html("lyrics/index.html")]) assert.match(page, /href="\/growth\/?#tracks"/);
 });
 
-test("Growth metadata stays upcoming without promising external releases", async () => {
+test("Growth metadata matches the release status without promising external releases", async () => {
   for (const route of ["growth", ...growthTracks.map((slug) => `growth/${slug}`)]) {
     const markup = await html(`${route}/index.html`);
     assert.doesNotMatch(markup, /Listening links coming soon|id="pending-title"/i);
-    assert.doesNotMatch(markup.split("</head>")[0], /released December 24, 2026|Coming 2026/i);
+    const head = markup.split("</head>")[0];
+    assert.doesNotMatch(head, /Coming 2026/i);
+    assert.doesNotMatch(head, upcoming ? /released December 24, 2026/i : /coming December 24, 2026/i);
+    if (route !== "growth") assert.match(head, upcoming ? /coming December 24, 2026/i : /released December 24, 2026/i);
   }
 });
 
@@ -272,6 +318,16 @@ test("YouTube videos keep their play buttons and labeled watch links with decora
   const songs = [...Object.keys(archiveTrackDates), ...Object.keys(singleLyrics)];
   assert.equal(songs.length, 33);
   assert.deepEqual(new Set(Object.keys(channelUploads)), new Set(songs));
+  for (const track of growth.tracks) {
+    const route = `growth/${track.slug}`;
+    if (track.video) {
+      channelUploads[route] = track.video.id;
+      songs.push(route);
+    } else {
+      const page = await html(`${route}/index.html`);
+      assert.doesNotMatch(page, /href="https:\/\/www\.youtube\.com\/watch\?v=/, route);
+    }
+  }
   await access(new URL("assets/platforms/youtube.svg", root));
   for (const route of songs) {
     const page = await html(`${route}/index.html`);
@@ -382,7 +438,7 @@ test("uses exact public single descriptions without archive filler", async () =>
     const page = await html(`${slug}/index.html`);
     assert.doesNotMatch(page, /A marker on the path|Details in progress/);
     if (Object.hasOwn(singleLyrics, slug)) assert.doesNotMatch(page, /Track list/);
-    else assert.match(page, /<h2 id="tracks-title">Track list<\/h2>\s*<ol><li>/);
+    else assert.match(page, /<h2 id="tracks-title">Track list<\/h2>\s*<ol><li\b[^>]*>/);
   }
 });
 
@@ -406,11 +462,21 @@ test("publishes page-specific canonicals and keeps 404s out of search", async ()
   assert.match(await html("privacy/index.html"), /rel="canonical" href="https:\/\/music\.pepuniverse\.com\/privacy\/"/);
   assert.match(await html("terms/index.html"), /rel="canonical" href="https:\/\/music\.pepuniverse\.com\/terms\/"/);
   assert.match(await html("archive/index.html"), /rel="canonical" href="https:\/\/music\.pepuniverse\.com\/archive\/"/);
+  assert.match(await html("songs/index.html"), /rel="canonical" href="https:\/\/music\.pepuniverse\.com\/songs\/"/);
   assert.match(await html("videos/index.html"), /rel="canonical" href="https:\/\/music\.pepuniverse\.com\/videos\/"/);
   assert.match(await html("the-descent/diamonds/index.html"), /rel="canonical" href="https:\/\/music\.pepuniverse\.com\/the-descent\/diamonds\/"/);
   const missing = await html("404.html");
   assert.doesNotMatch(missing, /rel="canonical"/);
   assert.match(missing, /name="robots" content="noindex, nofollow"/);
+});
+
+test("privacy and terms cover local preferences, streaming and removal requests", async () => {
+  const privacy = await html("privacy/index.html");
+  assert.match(privacy, /color theme and last listening position/);
+  assert.match(privacy, /Clear the saved position/);
+  const terms = await html("terms/index.html");
+  assert.match(terms, /does not offer downloads/);
+  assert.match(terms, /id="takedown"[\s\S]*?href="mailto:/);
 });
 
 test("ships static security headers", async () => {

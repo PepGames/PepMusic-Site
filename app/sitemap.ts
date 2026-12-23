@@ -6,6 +6,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: base, changeFrequency: "monthly", priority: 1 },
     { url: `${base}/archive`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${base}/songs`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/videos`, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/lyrics`, changeFrequency: "monthly", priority: 0.8 },
     ...publicCatalog.map((release) => ({ url: `${base}/${release.slug}`, changeFrequency: "monthly" as const, priority: release.slug === "growth" ? 0.9 : 0.7 })),

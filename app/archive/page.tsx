@@ -26,7 +26,10 @@ const years = [...new Set(publicCatalog.map((release) => release.year))].sort((a
 export default function ArchivePage() {
   return (
     <main className="tl-archive">
-      <h1 className="tl-archive-name">Through the years</h1>
+      <div className="tl-archive-name">
+        <h1>Through the years</h1>
+        <Link href="/songs">All songs <span aria-hidden="true">→</span></Link>
+      </div>
       <ArchiveYears years={years}>
         {years.map((year) => {
           const releases = publicCatalog.filter((release) => release.year === year)

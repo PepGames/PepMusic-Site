@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { Icon } from "./Icons";
-import type { Track } from "./library";
+import { shareUrl, songPath, type Track } from "./library";
 import { clock } from "./stream";
 import { setShuffle, type Queue } from "./queue";
 
@@ -9,6 +9,7 @@ type BarProps = {
   audio: RefObject<HTMLAudioElement | null>;
   queue: Queue;
   tracks: Track[];
+  isAll: boolean;
   current: Track;
   playing: boolean;
   loading: boolean;
@@ -46,7 +47,45 @@ function Timeline({ audio, current, seek }: Pick<BarProps, "audio" | "current" |
   </div>;
 }
 
-export function PlayerBar({ audio, queue, tracks, current, playing, loading, error, toggle, step, play, setQueue, seek, setLevel }: BarProps) {
+function ShareSong({ track }: { track: Track }) {
+  const url = shareUrl(track);
+  const [copied, setCopied] = useState(false);
+  const timeout = useRef<number | undefined>(undefined);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const link = useRef<HTMLInputElement>(null);
+  useEffect(() => () => window.clearTimeout(timeout.current), []);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      window.clearTimeout(timeout.current);
+      setCopied(true);
+      timeout.current = window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      dialog.current?.showModal();
+      link.current?.select();
+    }
+  }
+
+  return <>
+    <button type="button" aria-label="Share song" title="Copy song link" onClick={copy}><Icon name="share" /></button>
+    <span className="player-feedback" role="status">{copied && "Link copied"}</span>
+    <dialog className="player-share" ref={dialog} aria-labelledby="share-title"
+      onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+      <div>
+        <header>
+          <h2 id="share-title">Share {track.title}</h2>
+          <button type="button" aria-label="Close sharing" onClick={() => dialog.current?.close()}><Icon name="close" /></button>
+        </header>
+        <label>Copy this song link
+          <input type="text" ref={link} value={url} readOnly onFocus={e => e.currentTarget.select()} onClick={e => e.currentTarget.select()} />
+        </label>
+      </div>
+    </dialog>
+  </>;
+}
+
+export function PlayerBar({ audio, queue, tracks, isAll, current, playing, loading, error, toggle, step, play, setQueue, seek, setLevel }: BarProps) {
   const [compact, setCompact] = useState(false);
   const [volume, setVolume] = useState(1);
   const previousVolume = useRef(1);
@@ -71,13 +110,18 @@ export function PlayerBar({ audio, queue, tracks, current, playing, loading, err
     setVolume(value);
   }
 
+  function openQueue() {
+    dialog.current?.showModal();
+    dialog.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "center" });
+  }
+
   return <section className="player" aria-label="Music player" ref={bar} data-compact={compact}>
     <div className="player-song">
       <Link href={release} aria-label={current.releaseTitle + (current.single ? " single" : " track list")}>
         <img src={current.cover} width="60" height="60" alt="" />
       </Link>
       <div aria-live="polite">
-        <Link className="player-title" href={current.lyrics ?? release + "#tracks"}>{current.title}</Link>
+        <Link className="player-title" href={songPath(current)}>{current.title}</Link>
         {error ? <button type="button" onClick={toggle} className="retry">{status}</button> : <small>{status}</small>}
       </div>
     </div>
@@ -106,7 +150,8 @@ export function PlayerBar({ audio, queue, tracks, current, playing, loading, err
     </div>
     <div className="player-actions">
       {current.lyrics && <Link href={current.lyrics} className="player-lyrics">Lyrics</Link>}
-      <button type="button" aria-label="Open queue" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}><Icon name="queue" /></button>
+      <ShareSong key={current.slug} track={current} />
+      <button type="button" aria-label="Open queue" aria-haspopup="dialog" onClick={openQueue}><Icon name="queue" /></button>
       <button type="button" aria-label={compact ? "Expand player" : "Collapse player"} aria-expanded={!compact}
         onClick={() => setCompact(!compact)}><Icon name={compact ? "up" : "down"} /></button>
     </div>
@@ -115,7 +160,7 @@ export function PlayerBar({ audio, queue, tracks, current, playing, loading, err
       <div>
         <header>
           <h2 id="queue-title">Queue</h2>
-          <span>{current.releaseTitle} · {position + 1} of {order.length}</span>
+          <span>{isAll ? "All songs" : current.releaseTitle} · {position + 1} of {order.length}</span>
           <button type="button" aria-label="Close queue" onClick={() => dialog.current?.close()}><Icon name="close" /></button>
         </header>
         <ol>{order.map((index, i) => {
@@ -127,7 +172,7 @@ export function PlayerBar({ audio, queue, tracks, current, playing, loading, err
               dialog.current?.close();
             }}>
               <Icon name={i === position && playing ? "pause" : "play"} />
-              <span>{track.title}</span><small>{clock(track.seconds)}</small>
+              <span>{track.title}{isAll && <small>{track.single ? "Single" : track.releaseTitle}</small>}</span><small>{clock(track.seconds)}</small>
             </button>
           </li>;
         })}</ol>

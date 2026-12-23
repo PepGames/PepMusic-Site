@@ -1,9 +1,12 @@
-import { getPublicTrack } from "./catalog";
+import { getPublicTrack, publicCatalog } from "./catalog";
+
+const audioIds = new Set(publicCatalog.flatMap(release =>
+  [release.video?.id, ...(release.tracks ?? []).map(track => track.video?.id)]));
 
 // These are Pep's filmed videos, separate from the audio uploads on lyric pages.
 function musicVideo(releaseSlug: string, slug: string, id: string, duration: string) {
   const song = getPublicTrack(releaseSlug, slug);
-  if (!song || !/^[\w-]{11}$/.test(id) || id === song.track.video?.id) {
+  if (!song || !/^[\w-]{11}$/.test(id) || audioIds.has(id)) {
     throw new Error(`Invalid music video for ${releaseSlug}/${slug}`);
   }
   return {

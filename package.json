@@ -8,25 +8,27 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node scripts/static-csp.mjs",
     "start": "npx serve out",
     "preview:catalog": "npm run build && node --experimental-strip-types scripts/preview-growth.mjs",
     "preview:growth": "npm run preview:catalog",
     "test:lossless": "node --experimental-strip-types scripts/check-lossless.mjs",
     "plays:local": "node --disable-warning=ExperimentalWarning scripts/play-counts.mjs",
+    "plays:dashboard": "node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/play-dashboard.mjs",
     "test": "npm run build && node --experimental-strip-types --test tests/*.test.mjs",
     "lint": "eslint . --ignore-pattern out --ignore-pattern .next"
   },
   "dependencies": {
-    "next": "16.2.6",
-    "react": "19.2.6",
-    "react-dom": "19.2.6"
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "eslint": "9.39.4",
-    "eslint-config-next": "16.2.6",
+    "eslint-config-next": "16.5.3",
     "typescript": "5.9.3"
   },
   "type": "module"
