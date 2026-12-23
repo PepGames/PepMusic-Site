@@ -3,10 +3,12 @@ import { execFileSync } from "node:child_process";
 import test from "node:test";
 
 // Evaluate each static build setting in isolation, even when tests run during a rehearsal.
-function load(released, uploads) {
+function load(released, uploads, previewPlaylist) {
   const env = { ...process.env };
   delete env.PEPMUSIC_GROWTH_RELEASED;
   delete env.PEPMUSIC_GROWTH_YOUTUBE;
+  delete env.PEPMUSIC_PREVIEW_PLAYLIST;
+  if (previewPlaylist !== undefined) env.PEPMUSIC_PREVIEW_PLAYLIST = previewPlaylist;
   if (released !== undefined) env.PEPMUSIC_GROWTH_RELEASED = released;
   if (uploads !== undefined) env.PEPMUSIC_GROWTH_YOUTUBE = uploads;
   const url = new URL("../data/catalog.ts", import.meta.url);
@@ -23,6 +25,14 @@ function load(released, uploads) {
 // Only used inside the test process, never supplied to a site build.
 const fixture = "_".repeat(11);
 
+test("the owner’s Growth playlist is available in preview and on release", () => {
+  assert.equal(load("0").growth.youtubePlaylist, undefined);
+  const preview = load("0", undefined, "1").growth;
+  assert.equal(preview.youtubePlaylist, "PLQmWy_9zKL2E");
+  assert.equal(preview.status, "upcoming");
+  assert.equal(load("1").growth.youtubePlaylist, preview.youtubePlaylist);
+});
+
 test("Growth stays upcoming by default and the release switch changes only status and metadata", () => {
   const initial = load();
   assert.equal(initial.growth.status, "upcoming");
@@ -31,7 +41,7 @@ test("Growth stays upcoming by default and the release switch changes only statu
   assert.equal(initial.growth.tracks.length, 10);
   assert.ok(initial.growth.tracks.every(track => !track.video && track.lyricsFile));
   const rehearsal = load("1");
-  assert.deepEqual(rehearsal.growth, { ...initial.growth, status: "released" });
+  assert.deepEqual(rehearsal.growth, { ...initial.growth, status: "released", youtubePlaylist: "PLQmWy_9zKL2E" });
   assert.match(rehearsal.growthDescription, /released December 24, 2026/);
   assert.deepEqual(rehearsal.others, initial.others);
   assert.deepEqual(load("0", JSON.stringify({ light: fixture })), initial);

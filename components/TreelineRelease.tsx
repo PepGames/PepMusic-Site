@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { SongMedia } from "@/components/SongMedia";
 import { AlbumActions, PlayTrack } from "@/components/player/Player";
 import { formatKind, getReleaseNeighbors, type CatalogItem } from "@/data/catalog";
@@ -19,6 +20,13 @@ export default function TreelineRelease({ release }: { release: CatalogItem }) {
           <h1>{release.title}</h1>
           <img className="tl-record-cover" src={release.artwork} alt={release.artworkAlt} width="520" height="520" />
           <AlbumActions release={release.slug} ep={release.kind === "ep"} />
+          {release.youtubePlaylist && (
+            <a className="song-video-external tl-playlist" href={`https://www.youtube.com/playlist?list=${release.youtubePlaylist}`}
+              target="_blank" rel="noopener noreferrer">
+              <Image className="platform-icon" src="/assets/platforms/youtube.svg" alt="" width={24} height={24} unoptimized />
+              <span>YouTube playlist<span className="sr-only"> for {release.title} (opens in a new tab)</span> <span aria-hidden="true">↗</span></span>
+            </a>
+          )}
         </header>
 
         <section className="tl-tracks" id="tracks" aria-labelledby="tracks-title">

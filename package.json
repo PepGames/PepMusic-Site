@@ -13,6 +13,7 @@
     "preview:catalog": "npm run build && node --experimental-strip-types scripts/preview-growth.mjs",
     "preview:growth": "npm run preview:catalog",
     "test:lossless": "node --experimental-strip-types scripts/check-lossless.mjs",
+    "test:delivery": "node --experimental-strip-types scripts/check-delivery.mjs",
     "plays:local": "node --disable-warning=ExperimentalWarning scripts/play-counts.mjs",
     "plays:dashboard": "node --disable-warning=ExperimentalWarning --experimental-strip-types scripts/play-dashboard.mjs",
     "test": "npm run build && node --experimental-strip-types --test tests/*.test.mjs",

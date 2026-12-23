@@ -1,11 +1,11 @@
 // Local playback preview only. Reload the server after rebuilding the static export.
 import { randomBytes } from "node:crypto";
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { prepareMessage } from "../components/contact/message.ts";
 import { createContactPreview } from "./contact-preview.mjs";
-import { packCatalog } from "./pack-growth.mjs";
+import { packCatalog, sourceMap } from "./pack-growth.mjs";
 import { parsePaused, writeEncryptedCatalog } from "./encrypted-catalog.mjs";
 import { openPlayCounts } from "./play-counts.mjs";
 import { playReceipts } from "./play-receipts.mjs";
@@ -17,14 +17,6 @@ const host = "127.0.0.1";
 const endpoint = new URL(`http://${host}:${port}`);
 const cookie = `pepPreview${port}=${randomBytes(32).toString("base64url")}`;
 const binary = "application/octet-stream";
-
-function sourceMap() {
-  if (process.env.PEPMUSIC_SOURCES) return process.env.PEPMUSIC_SOURCES;
-  if (!process.env.LOCALAPPDATA) throw new Error("No local configuration");
-  const dir = join(process.env.LOCALAPPDATA, "PepMusic");
-  const catalog = join(dir, "catalog-sources.json");
-  return existsSync(catalog) ? catalog : join(dir, "growth-sources.json");
-}
 
 async function prepareAudio() {
   const audio = new Map();
@@ -59,12 +51,6 @@ function loadExport() {
         const type = url === "/robots.txt" ? "text/plain" : types.get(extname(entry.name));
         const asset = { type, data: readFileSync(file) };
         pages.set(url, asset);
-        // The Windows export nests route segments, while the Next router
-        // prefetches them under a single dot-separated filename.
-        const rsc = url.indexOf("/__next.");
-        if (rsc !== -1 && type === "text/x-component") {
-          pages.set(url.slice(0, rsc + 1) + url.slice(rsc + 1).replaceAll("/", "."), asset);
-        }
         if (entry.name === "index.html") pages.set(prefix, asset);
       }
     }

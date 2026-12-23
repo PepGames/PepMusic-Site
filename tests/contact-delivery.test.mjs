@@ -28,7 +28,7 @@ function fixture(verify = () => Response.json(verified)) {
     checks.push({ url, options });
     return verify();
   });
-  async function send({ url = endpoint, method = "POST", headers, body = JSON.stringify(submission) } = {}) {
+  async function send({ url = endpoint, method = "POST", headers, body = JSON.stringify(submission), delivery = "not-sent" } = {}) {
     const request = new Request(url, {
       method, headers: {
         Origin: origin, "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2.1", ...headers,
@@ -39,7 +39,7 @@ function fixture(verify = () => Response.json(verified)) {
     assert.match(response.headers.get("cache-control"), /no-store/);
     assert.ok(!response.headers.has("set-cookie"));
     assert.ok(!response.headers.has("access-control-allow-origin"));
-    assert.deepEqual(await response.json(), { ok: response.status === 200 });
+    assert.deepEqual(await response.json(), response.status === 503 ? { ok: false, delivery } : { ok: response.status === 200 });
     return response.status;
   }
   return { env, checks, mail, send };
@@ -168,10 +168,13 @@ test("only a successful Turnstile result for this hostname and action permits de
   }
 });
 
-test("success requires an acknowledgement from the mail binding", async () => {
+test("missing or lost mail acknowledgements mark delivery unknown and never trigger an automatic retry", async () => {
   const { send, env } = fixture();
-  env.MAILER.send = async () => ({});
-  assert.equal(await send(), 503);
-  env.MAILER.send = async () => { throw new Error("private service error"); };
-  assert.equal(await send(), 503);
+  let attempts = 0;
+  env.MAILER.send = async () => { attempts++; return {}; };
+  assert.equal(await send({ delivery: "unknown" }), 503);
+  assert.equal(attempts, 1);
+  env.MAILER.send = async () => { attempts++; throw new Error("private service error"); };
+  assert.equal(await send({ delivery: "unknown" }), 503);
+  assert.equal(attempts, 2);
 });

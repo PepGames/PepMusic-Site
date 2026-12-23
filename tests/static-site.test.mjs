@@ -282,6 +282,24 @@ test("songbook and release pages lead directly to the available lyrics", async (
   assert.doesNotMatch(liftOff, /href="\/lift-off\/may\/?"/);
 });
 
+test("release panels link to the matching PepMusicUniverse playlist below the artwork", async () => {
+  const ids = { "two-halves-and-two-paths": "PLIQ4GUdPOHjs", "the-descent": "PLWc9gxuEXO84",
+    "lift-off": "PLfIYPxmI-_WY", growth: growth.youtubePlaylist };
+  for (const slug of publicSlugs) {
+    const page = await html(slug + "/index.html");
+    const links = page.match(/<a [^>]*href="https:\/\/www\.youtube\.com\/playlist\?list=[^"]+"[^>]*>[\s\S]*?<\/a>/g) ?? [];
+    assert.equal(links.length, ids[slug] ? 1 : 0, slug);
+    if (!ids[slug]) continue;
+    const [link] = links;
+    const cover = page.indexOf('class="tl-record-cover"');
+    assert.ok(cover >= 0 && page.indexOf(link) > cover && page.indexOf(link) < page.indexOf("</header>", cover));
+    assert.ok(link.includes(`href="https://www.youtube.com/playlist?list=${ids[slug]}"`));
+    assert.match(link, /rel="noopener noreferrer"/);
+    assert.match(link, /youtube\.svg/);
+    assert.match(visibleText(link), /YouTube playlist/);
+  }
+});
+
 test("YouTube videos keep their play buttons and labeled watch links with decorative icons", async () => {
   const channelUploads = {
     "lift-off/interstellar": "UbyU1UfcF94",

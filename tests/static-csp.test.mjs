@@ -1,8 +1,27 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { protectHeaders, protectPage } from "../scripts/static-csp.mjs";
+import { addPrefetchAliases, protectHeaders, protectPage } from "../scripts/static-csp.mjs";
+
+test("bare static hosting resolves nested Next payloads without overwriting conflicting paths", async t => {
+  const root = await mkdtemp(join(tmpdir(), "pep-routes-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const dir = join(root, "growth", "__next.$d$slug", "$d$track");
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "__PAGE__.txt"), "route");
+  await writeFile(join(dir, "private.json"), "{}");
+  const alias = join(root, "growth", "__next.$d$slug.$d$track.__PAGE__.txt");
+  const run = async () => addPrefetchAliases(root, await readdir(root, { recursive: true }));
+  assert.equal(await run(), 1);
+  assert.equal(await readFile(alias, "utf8"), "route");
+  assert.equal(await run(), 0);
+  await writeFile(alias, "different");
+  await assert.rejects(run(), /Conflicting route/);
+  assert.equal(await readFile(alias, "utf8"), "different");
+});
 
 const turnstileOrigin = "https://challenges.cloudflare.com";
 const head = '<!DOCTYPE html><html><head><meta charSet="utf-8"/>';

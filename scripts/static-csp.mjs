@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { copyFile, readdir, readFile, writeFile } from "node:fs/promises";
+import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import htmlParser from "next/dist/compiled/node-html-parser/index.js";
 
@@ -66,9 +66,34 @@ export function protectPage(html, siteKey = process.env.NEXT_PUBLIC_PEPMUSIC_CON
   return html.slice(0, offset) + meta + html.slice(offset).replace(generatedPolicy, "");
 }
 
+// Some Next exports nest a route's segment files. The browser requests
+// dotted names on every host, including raw static hosting without rewrites.
+export async function addPrefetchAliases(root, files) {
+  const existing = new Set(files);
+  const aliases = new Set();
+  for (const file of files) {
+    const parts = file.split(sep);
+    const first = parts.findIndex(part => part.startsWith("__next."));
+    if (first < 0 || first === parts.length - 1 || !file.endsWith(".txt")) continue;
+    const alias = join(...parts.slice(0, first), parts.slice(first).join("."));
+    if (existing.has(alias) || aliases.has(alias)) {
+      if (!(await readFile(join(root, file))).equals(await readFile(join(root, alias)))) {
+        throw new Error("Conflicting route payload: " + alias);
+      }
+      continue;
+    }
+    await copyFile(join(root, file), join(root, alias));
+    aliases.add(alias);
+  }
+  return aliases.size;
+}
+
 async function protectExport(root) {
-  const files = (await readdir(root, { recursive: true })).filter(file => /\.html$/i.test(file));
+  const paths = await readdir(root, { recursive: true });
+  const files = paths.filter(file => /\.html$/i.test(file));
   if (!files.includes("index.html")) throw new Error("Missing exported home page");
+  const aliases = await addPrefetchAliases(root, paths);
+  if (aliases) console.log("Added " + aliases + " static navigation aliases.");
   const path = join(root, "_headers");
   const headers = await readFile(path, "utf8");
   const protectedHeaders = protectHeaders(headers);

@@ -43,6 +43,7 @@ async function setup(t) {
   });
   const env = {
     PEPMUSIC_ENABLED: "1", PEPMUSIC_REVISION: "test", SESSION_SECRET: "a".repeat(64),
+    PEPMUSIC_APPROVED: "growth/light, lift-off/may",
     COUNTS: memoryD1(db),
     AUDIO: {
       async get(key) {
@@ -79,7 +80,7 @@ async function setup(t) {
       play: (receipt, extra, body) => request("play", { ...headers, "X-Play-Receipt": receipt, ...extra }, body),
     };
   }
-  return { env, db, request, session };
+  return { env, db, request, session, objects };
 }
 
 test("the player can read the catalog and recover the exact packaged bytes for a selected song", async t => {
@@ -179,6 +180,91 @@ test("pausing a song immediately withdraws its metadata, audio and counting whil
   assert.equal((await get("lift-off/may/key")).status, 404);
 });
 
+test("a release can withdraw approval mid-session and keep a packaged track paused outside the selection", async t => {
+  let now = Date.UTC(2026, 11, 24);
+  t.mock.method(Date, "now", () => now);
+  const { env, db, session } = await setup(t);
+  const { get, play } = await session();
+  const receipt = (await get("growth/light/key")).headers.get("x-play-receipt");
+  now += 5000;
+  env.PEPMUSIC_APPROVED = other.slug;
+  const storage = t.mock.method(env.AUDIO, "get");
+  assert.deepEqual((await session()).catalog.tracks.map(t => t.slug), [other.slug]);
+  for (const part of ["key", "init", "0", "1"]) assert.equal((await get(light.slug + "/" + part)).status, 404);
+  assert.equal((await play(receipt)).status, 404);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM play_counts").get().n, 0);
+  assert.equal(storage.mock.callCount(), 0);
+
+  env.PEPMUSIC_PAUSED = light.slug;
+  assert.equal((await get(other.slug + "/key")).status, 200);
+  env.PEPMUSIC_PAUSED += "," + other.slug;
+  assert.deepEqual((await session()).catalog.tracks, []);
+  assert.equal((await get(other.slug + "/key")).status, 404);
+});
+
+test("missing approval or a malformed, duplicate or unknown selection closes all delivery paths", async t => {
+  const { env, session, request } = await setup(t);
+  const { get, play } = await session();
+  const receipt = (await get("growth/light/key")).headers.get("x-play-receipt");
+  const storage = t.mock.method(env.AUDIO, "get");
+  const invalid = [null, true, " ", "*", "growth/*", "growth/lgiht", "growth/light,", "growth/light, growth/light"];
+  for (const name of ["PEPMUSIC_APPROVED", "PEPMUSIC_PAUSED"]) {
+    const prior = env[name];
+    for (const value of name === "PEPMUSIC_APPROVED" ? [...invalid, undefined, ""] : invalid) {
+      env[name] = value;
+      const discovery = await request("catalog.json");
+      assert.equal(discovery.status, 503);
+      assert.equal(discovery.headers.has("set-cookie"), false);
+      for (const part of ["key", "init", "0"]) assert.equal((await get(other.slug + "/" + part)).status, 503);
+      assert.equal((await play(receipt)).status, 503);
+    }
+    env[name] = prior;
+  }
+  assert.equal(storage.mock.callCount(), 0);
+});
+
+test("only indexed fragments are read and a warm binding reuses the immutable revision's index", async t => {
+  const { env, session, objects, request } = await setup(t);
+  const orphan = "growth/extra";
+  const extras = [orphan + "/key", orphan + "/init", orphan + "/0", light.slug + "/2"];
+  for (const path of extras) objects.set("test/" + path, Buffer.from("extra"));
+  const storage = t.mock.method(env.AUDIO, "get");
+  const { get } = await session();
+  for (const path of extras) assert.equal((await get(path)).status, 404);
+  env.PEPMUSIC_APPROVED += "," + orphan;
+  assert.equal((await request("catalog.json")).status, 503);
+  assert.equal((await get(orphan + "/key")).status, 503);
+  env.PEPMUSIC_APPROVED = light.slug;
+  assert.equal((await get("growth/light/1")).status, 200);
+  assert.deepEqual(storage.mock.calls.map(call => call.arguments[0]), ["test/catalog.json", "test/growth/light/1"]);
+
+  await writeEncryptedCatalog([other], {
+    revision: "next",
+    put: async (key, bytes) => objects.set(key, bytes),
+  });
+  env.PEPMUSIC_REVISION = "next";
+  assert.equal((await get("growth/light/1")).status, 403);
+  assert.equal((await request("catalog.json")).status, 503);
+  env.PEPMUSIC_APPROVED = other.slug;
+  assert.deepEqual((await session()).catalog.tracks.map(track => track.slug), [other.slug]);
+});
+
+test("invalid or missing package metadata fails closed without caching a failed read", async t => {
+  const { objects, request, session } = await setup(t);
+  const path = "test/catalog.json";
+  const manifest = JSON.parse(objects.get(path));
+  const [track, second] = manifest.tracks;
+  objects.delete(path);
+  assert.equal((await request("catalog.json")).status, 503);
+  const bad = [{ starts: [] }, { starts: [0, 0] }, { starts: [0, 9] }, { rate: 0 }, { bits: 8 }];
+  for (const invalid of [null, {}, [track, track, second], ...bad.map(patch => [{ ...track, ...patch }, second])]) {
+    objects.set(path, Buffer.from(JSON.stringify({ tracks: invalid })));
+    assert.equal((await request("catalog.json")).status, 503);
+  }
+  objects.set(path, Buffer.from(JSON.stringify({ tracks: manifest.tracks.map(t => ({ ...t, path: "private" })) })));
+  assert.deepEqual((await session()).catalog, manifest);
+});
+
 test("the rate limit can stop a request before storage access", async t => {
   const { env, request, session } = await setup(t);
   const { get } = await session();
@@ -197,4 +283,42 @@ test("listening works without a counts binding and does not issue unused play re
   assert.equal(key.status, 200);
   assert.ok(!key.headers.has("x-play-receipt"));
   assert.equal((await get("growth/light/0")).status, 200);
+});
+
+test("revision rollback preserves a hold and rotating the secret retires old sessions", async t => {
+  const { env, session, objects } = await setup(t);
+  env.PEPMUSIC_PAUSED = light.slug;
+  const prior = await session();
+  await writeEncryptedCatalog([light, other], {
+    revision: "candidate", put: (name, bytes) => objects.set(name, bytes),
+  });
+  env.PEPMUSIC_REVISION = "candidate";
+  assert.equal((await prior.get(other.slug + "/key")).status, 403);
+  const next = await session();
+  assert.equal((await next.get(light.slug + "/0")).status, 404);
+  objects.delete("candidate/" + other.slug + "/0");
+  assert.equal((await next.get(other.slug + "/0")).status, 404);
+  env.PEPMUSIC_REVISION = "test";
+  env.SESSION_SECRET = "b".repeat(64);
+  for (const attempt of [prior, next]) assert.equal((await attempt.get(other.slug + "/key")).status, 403);
+  const restored = await session();
+  assert.deepEqual(restored.catalog.tracks.map(item => item.slug), [other.slug]);
+  assert.equal((await restored.get(other.slug + "/0")).status, 200);
+  for (const part of ["key", "init", "0"]) assert.equal((await restored.get(light.slug + "/" + part)).status, 404);
+});
+
+test("a count outage leaves playback up and the original receipt can be retried only once successfully", async t => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const { db, session } = await setup(t);
+  const { get, play } = await session();
+  const receipt = (await get(light.slug + "/key")).headers.get("x-play-receipt");
+  now += 5000;
+  db.exec("ALTER TABLE play_counts RENAME TO unavailable");
+  assert.equal((await play(receipt)).status, 503);
+  assert.equal((await get(light.slug + "/0")).status, 200);
+  db.exec("ALTER TABLE unavailable RENAME TO play_counts");
+  assert.equal((await play(receipt)).status, 204);
+  assert.equal((await play(receipt)).status, 403);
+  assert.equal(db.prepare("SELECT SUM(plays) AS n FROM play_counts").get().n, 1);
 });

@@ -50,6 +50,8 @@
 .tl-record h1 { margin: .3rem 0 1.15rem; font: italic 400 clamp(2.8rem,5.8vw,6.8rem)/.98 var(--display); letter-spacing: -.065em; overflow-wrap: anywhere; }
 .tl-record .tl-record-meta { margin: 0; text-wrap: balance; }
 .tl-record-cover { width: min(100%,18rem); height: auto; aspect-ratio: 1; }
+.tl-playlist { grid-column: 1 / -1; margin-top: .65rem; }
+.tl-playlist .platform-icon { width: 21px; height: 21px; }
 .tl-tracks { scroll-margin-top: 1.5rem; }
 .tl-tracks h2, .tl-release-notes h2 { margin: 0 0 .8rem; font: 400 clamp(1.55rem,2.4vw,2.6rem)/1.1 var(--serif); letter-spacing: -.045em; }
 .tl-tracks ol { counter-reset: track; }

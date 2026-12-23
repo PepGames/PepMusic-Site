@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { watchPlayback } from "../components/player/play-count.ts";
+import { newListen, reportPlay, watchPlayback } from "../components/player/play-count.ts";
 import { playReceipts } from "../scripts/play-receipts.mjs";
 
 function playback() {
@@ -10,11 +10,15 @@ function playback() {
   let controller;
   const fire = name => audio.dispatchEvent(new Event(name));
 
-  function start() {
+  let listen;
+  function start(retry = false) {
     controller?.abort();
     controller = new AbortController();
-    audio.currentTime = 0;
-    watchPlayback(audio, controller.signal, () => plays++, () => now);
+    if (!retry) {
+      listen = newListen();
+      audio.currentTime = 0;
+    }
+    watchPlayback(audio, controller.signal, () => plays++, () => now, listen);
     fire("playing");
   }
 
@@ -95,6 +99,37 @@ test("a moving playhead cannot credit more time than elapsed", () => {
   assert.equal(run.plays, 0);
   run.advance(3000);
   assert.equal(run.plays, 1);
+});
+
+test("retry keeps partial progress, counts once after a seek and resets on deliberate replay", () => {
+  const run = playback();
+  run.advance(2500);
+  run.seek(62);
+  run.start(true);
+  run.advance(2499);
+  assert.equal(run.plays, 0);
+  run.advance(1);
+  assert.equal(run.plays, 1);
+  run.start(true);
+  run.start(true);
+  run.advance(6000);
+  assert.equal(run.plays, 1);
+  run.start();
+  run.advance(5001);
+  assert.equal(run.plays, 2);
+});
+
+test("reporting retries transient failures once, always reusing the same receipt", async () => {
+  for (const first of [null, 503, 204, 403, 404, 429]) {
+    const calls = [];
+    await reportPlay("one", async (path, options) => {
+      assert.equal(path, "/__listen/play");
+      calls.push(options.headers["X-Play-Receipt"]);
+      if (!first) throw new Error("connection lost");
+      return new Response(null, { status: first });
+    });
+    assert.deepEqual(calls, first === null || first === 503 ? ["one", "one"] : ["one"]);
+  }
 });
 
 test("receipt must be issued, old enough, unexpired and used once for its server-selected song", () => {

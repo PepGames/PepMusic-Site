@@ -1,0 +1,25 @@
+{
+  // Disabled template. Bind private resources only in the infrastructure configuration.
+  // Keep SESSION_SECRET in the Worker secret store. Never set a public bucket URL.
+  "name": "pepmusic-listen",
+  "main": "listen.mjs",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "PEPMUSIC_ENABLED": "0",
+    "PEPMUSIC_REVISION": "",
+    "PEPMUSIC_APPROVED": "",
+    "PEPMUSIC_PAUSED": ""
+  },
+  "r2_buckets": [
+    { "binding": "AUDIO", "bucket_name": "<private-audio-bucket>" }
+  ],
+  "d1_databases": [
+    { "binding": "COUNTS", "database_name": "<private-counts>", "database_id": "<private-database-id>" }
+  ],
+  "ratelimits": [
+    { "name": "LIMITER", "namespace_id": "<reserved-numeric-namespace>", "simple": { "limit": 120, "period": 60 } }
+  ]
+}

@@ -60,6 +60,7 @@ export type CatalogItem = {
   tracks?: Track[];
   credits?: Credit[];
   notes?: string[];
+  youtubePlaylist?: string;
   lyricsFile?: string;
   video?: YouTubeVideo;
   sources: CatalogSource[];
@@ -135,6 +136,8 @@ function growthTrack(
 export const catalog: CatalogItem[] = [
   {
     slug: "growth",
+    youtubePlaylist: growthReleaseFlag === "1" || releaseEnv?.PEPMUSIC_PREVIEW_PLAYLIST === "1"
+      ? "PLQmWy_9zKL2E" : undefined,
     title: "Growth",
     artist: "Pep",
     kind: "album",
@@ -175,6 +178,7 @@ export const catalog: CatalogItem[] = [
   },
   {
     slug: "two-halves-and-two-paths",
+    youtubePlaylist: "PLIQ4GUdPOHjs",
     title: "Two Halves and Two Paths",
     artist: "Pep",
     kind: "ep",
@@ -210,6 +214,7 @@ export const catalog: CatalogItem[] = [
   },
   {
     slug: "the-descent",
+    youtubePlaylist: "PLWc9gxuEXO84",
     title: "The Descent",
     artist: "Pep",
     kind: "album",
@@ -249,6 +254,7 @@ export const catalog: CatalogItem[] = [
   },
   {
     slug: "lift-off",
+    youtubePlaylist: "PLfIYPxmI-_WY",
     title: "Lift Off",
     artist: "Pep",
     kind: "album",
@@ -464,6 +470,7 @@ function addGrowthAudio(raw: string | undefined) {
 function validateCatalog(items: CatalogItem[]) {
   const errors: string[] = [];
   const slugs = new Set<string>();
+  const playlists = new Set<string>();
 
   const validateCredits = (owner: string, credits?: Credit[]) => {
     if (!credits?.length) {
@@ -482,6 +489,13 @@ function validateCatalog(items: CatalogItem[]) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug)) errors.push(`${item.title}: invalid slug`);
     if (slugs.has(item.slug)) errors.push(`${item.title}: duplicate slug`);
     slugs.add(item.slug);
+    if (item.youtubePlaylist !== undefined) {
+      const id = item.youtubePlaylist;
+      if (!/^PL[\w-]{11,62}$/.test(id) || playlists.has(id) || !["album", "ep"].includes(item.kind)) {
+        errors.push(`${item.title}: invalid or duplicate YouTube playlist ID`);
+      }
+      playlists.add(id);
+    }
 
     if (item.visibility === "public" && (!item.artwork || !item.artworkAlt)) {
       errors.push(`${item.title}: public releases require artwork and alternative text`);

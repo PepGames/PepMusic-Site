@@ -1,3 +1,4 @@
+import { prepareRelease } from "../scripts/check-delivery.mjs";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -78,6 +79,20 @@ test("a paused track produces no keys, fragments, counts or metadata, even if it
   await writeFile(manifest, JSON.stringify([{ slug: one.slug, path: join(dir, "removed.wav") }]));
   assert.deepEqual(await packCatalog(manifest, paused).next(), { value: undefined, done: true });
   await assert.rejects(packCatalog(manifest, parsePaused("growth/typo")).next(), /Unknown paused/);
+});
+
+test("a candidate requires an explicit matching selection before writing an index", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "pep-rehearsal-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const manifest = join(dir, "map.json");
+  await writeFile(manifest, JSON.stringify([{ slug: "growth/light", path: join(dir, "withheld.wav") }]));
+  const written = [];
+  const build = approved => prepareRelease({ revision: "test", manifest, approved, put: name => written.push(name) });
+  for (const bad of [undefined, "", "*", "growth/lgiht", "growth/light,growth/light"]) {
+    await assert.rejects(build(bad), /PEPMUSIC_APPROVED/);
+  }
+  await assert.rejects(build("lift-off/may"), /Missing approved/);
+  assert.deepEqual(written, []);
 });
 
 test("invalid names and failed writes never publish an incomplete index", async () => {

@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { extname, isAbsolute, join, relative, sep } from "node:path";
 import { growth, publicCatalog } from "../data/catalog.ts";
 
@@ -7,6 +7,14 @@ const root = realpathSync(join(import.meta.dirname, ".."));
 const formats = new Map([[".wav", "wav"], [".aif", "aiff"], [".aiff", "aiff"]]);
 const catalog = publicCatalog.flatMap(release =>
   (release.tracks ?? [release]).map(track => release.slug + "/" + track.slug));
+
+export function sourceMap() {
+  if (process.env.PEPMUSIC_SOURCES) return process.env.PEPMUSIC_SOURCES;
+  if (!process.env.LOCALAPPDATA) throw new Error("No local configuration");
+  const dir = join(process.env.LOCALAPPDATA, "PepMusic");
+  const catalog = join(dir, "catalog-sources.json");
+  return existsSync(catalog) ? catalog : join(dir, "growth-sources.json");
+}
 
 function privateFile(path) {
   const local = p => typeof p === "string" && isAbsolute(p) && !/^[\\/]{2}/.test(p);

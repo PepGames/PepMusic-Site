@@ -16,6 +16,8 @@ If Pep decides to restore any services, local commit `78d7f6e` contains the prev
 
 ## Music, Videos and Lyrics
 
+Album and EP panels use the [PepMusicUniverse playlists](https://www.youtube.com/@PepMusicUniverse/playlists) in `data/catalog.ts`. A link opens the regular YouTube playlist in a new tab without loading a remote thumbnail or player. The three older links are independent of streaming. Pep supplied the [Growth playlist](https://www.youtube.com/playlist?list=PLQmWy_9zKL2E). The release switch includes it automatically. To see all four links in an upcoming loopback preview, set `PEPMUSIC_PREVIEW_PLAYLIST=1` for the preview build only. Leave this variable unset on Pages. Check the playlist while signed out before release. A public playlist title does not mean its scheduled videos are playable.
+
 Music keeps the `/archive/` URL and shows the newest public year and release first, including upcoming releases. Year links such as `/archive/#2017` still select a specific year. Check both a direct visit and the return link from a release. Opening Music again should reset the year without interrupting playback.
 
 The homepage and Music both link to [All songs](http://127.0.0.1:4173/songs/). Search by song, release or guest. The list includes songs without recordings. Play all and Shuffle all use the available recordings in release order across the catalog. The player shares a permanent song page. May links to the bonus track on Lift Off. No playback credentials go in a shared URL.
@@ -43,6 +45,8 @@ This is a local listening test. The session cookie and per-track keys are for th
 Each release has its own queue. Opening lyrics or browsing the archive keeps playback going. Starting a different release switches the queue and cover. Run `npm run test:lossless` for an independent PCM comparison using generated WAV and AIFF fixtures, including 88.2 kHz stereo and embedded artwork. Test pause, seeking in both directions, queue selection, shuffle, repeat, and navigation from a song to the album and back. Real-device playback and public delivery are separate work.
 
 ### Private preview play totals
+
+Retry restores the current playback position and queue from memory, even with browser storage disabled. In the same session, partially played seconds and the original receipt survive a failed segment. After five seconds, a transient reporting error gets one retry using the same single-use receipt. A fresh playback session needs a fresh receipt for an unqualified listen. A deliberate replay starts a new listen. Finishing the queue restores Play album or Play all.
 
 Run `npm run plays:dashboard` to refresh the private, offline snapshot at `%LOCALAPPDATA%\PepMusic\play-dashboard.html`. Open it from disk. The command reads the preview database without writing to it. Charts and filters work offline. `npm run plays:local` prints the same daily and all-time totals in the terminal. The database lives at `%LOCALAPPDATA%\PepMusic\preview-plays.sqlite`. Keep the snapshot and database out of Git, public files and any future public counts. The server exposes no read endpoint for counts.
 
@@ -74,6 +78,10 @@ The album is due December 24, 2026. The static site does not change on a timer.
 3. With the intended flags, run `npm test` and `npm run lint`. Restart the preview and check the homepage, Music, album, lyrics, video links and share metadata. Follow the private Infrastructure runbook when publication is authorized.
 
 ## Release checks
+
+Run `npm run test:delivery -- --all-local` for the offline Worker check. The static postbuild also emits equivalent dotted paths for nested Next route files. A mismatch stops the build. Check navigation from a playing album to its lyrics in the raw export.
+
+Test contact recovery with a synthetic response before testing real mail. A delayed or missing acknowledgement leaves the form intact. A visitor must confirm a potential duplicate and complete verification before submitting again. No draft or mail receipt is saved to browser storage.
 
 Use `npm run build` to export. The postbuild step hashes the exact scripts on each HTML page. Its policy applies alongside the HTTP headers. A bare `next build` skips the script checks. Verify that Pages serves the unmodified HTML and headers, that navigation and player controls work, and that the browser reports no blocked scripts.
 

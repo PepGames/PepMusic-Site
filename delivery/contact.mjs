@@ -6,8 +6,9 @@ const destination = "pepmusicuniverse@gmail.com";
 const siteverify = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const maximumBytes = 24 * 1024;
 
-function result(status) {
-  return Response.json({ ok: status === 200 }, { status, headers: {
+function result(status, delivery = "not-sent") {
+  const body = status === 503 ? { ok: false, delivery } : { ok: status === 200 };
+  return Response.json(body, { status, headers: {
     "Cache-Control": "private, no-store",
     "Cross-Origin-Resource-Policy": "same-origin",
     "X-Content-Type-Options": "nosniff",
@@ -102,11 +103,17 @@ async function handle(request, env, verifyFetch) {
   const verified = await verifyToken(verifyFetch, env.TURNSTILE_SECRET, token);
   if (verified !== 200) return result(verified);
 
-  // Use the structured send_email binding. Only these five fields leave the Worker.
-  const accepted = await env.MAILER.send({
-    from, to: destination, replyTo: message.replyTo, subject: message.subject, text: message.text,
-  });
-  return result(typeof accepted?.messageId === "string" && accepted.messageId.trim() ? 200 : 503);
+  // Once handed to the mail provider, a lost acknowledgement cannot establish
+  // that the message was rejected. Don't encourage automatic resubmission.
+  try {
+    const accepted = await env.MAILER.send({
+      from, to: destination, replyTo: message.replyTo, subject: message.subject, text: message.text,
+    });
+    if (typeof accepted?.messageId === "string" && accepted.messageId.trim()) return result(200);
+  } catch {
+    // Keep provider details out of responses and logs.
+  }
+  return result(503, "unknown");
 }
 
 export function createContactWorker(verifyFetch) {

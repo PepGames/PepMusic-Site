@@ -1,5 +1,5 @@
-import { watchPlayback } from "./play-count";
-import { watchBookmark, type SavedSong } from "./bookmark";
+import { reportPlay, watchPlayback, type Listen } from "./play-count";
+import { watchBookmark } from "./bookmark";
 import { audioSource, mime } from "./capabilities";
 
 export type Recording = {
@@ -17,7 +17,7 @@ export function clock(seconds: number) {
 
 // Only the active track gets a playback session. The original file is never
 // served. This deters casual saving, but a listener still has access to audio.
-export function openStream(audio: HTMLAudioElement, track: Recording, fail: () => void, all: boolean, saved?: SavedSong) {
+export function openStream(audio: HTMLAudioElement, track: Recording, fail: () => void, all: boolean, listen: Listen) {
   const { Source, managed } = audioSource(window)!;
   const source = new Source();
   // Safari requires this when ManagedMediaSource has no AirPlay alternative.
@@ -25,7 +25,8 @@ export function openStream(audio: HTMLAudioElement, track: Recording, fail: () =
   const url = URL.createObjectURL(source);
   const controller = new AbortController();
   const { signal } = controller;
-  const markCounted = watchBookmark(audio, signal, track.slug, all, saved?.counted ?? false);
+  const markCounted = watchBookmark(audio, signal, track.slug, all, listen.counted);
+  const offset = listen.offset;
   let buffer: SourceBuffer;
   let key: CryptoKey;
   let busy = false;
@@ -43,16 +44,18 @@ export function openStream(audio: HTMLAudioElement, track: Recording, fail: () =
     }
     if (!response.ok) throw new Error("Playback unavailable");
     const receipt = part === "key" && response.headers.get("X-Play-Receipt");
-    if (receipt && !signal.aborted && !saved?.counted) {
+    if (receipt && !signal.aborted && !listen.counted) {
+      // Keep the first receipt across a retry so its age covers both parts
+      // of the listen. A newly signed session requires a fresh receipt.
+      if (renewed) {
+        listen.playedMs = 0;
+        listen.receipt = receipt;
+      }
+      const original = listen.receipt ??= receipt;
       watchPlayback(audio, signal, () => {
         markCounted();
-        // Let a qualified play finish reporting across track changes.
-        // Losing a count must never interrupt the music.
-        void fetch("/__listen/play", {
-          method: "POST", headers: { "X-Play-Receipt": receipt },
-          cache: "no-store", keepalive: true,
-        }).catch(() => {});
-      });
+        void reportPlay(original);
+      }, undefined, listen);
     }
     return response.arrayBuffer();
   }
@@ -86,7 +89,8 @@ export function openStream(audio: HTMLAudioElement, track: Recording, fail: () =
   function pump() {
     if (signal.aborted || busy || !buffer || buffer.updating || source.readyState === "closed") return;
     if (managed && "streaming" in source && !source.streaming && !audio.seeking) return;
-    const now = audio.readyState === 0 && saved ? saved.offset : audio.currentTime;
+    if (audio.paused && !audio.seeking && audio.readyState >= 2) return;
+    const now = audio.readyState === 0 ? offset : audio.currentTime;
     const starts = track.starts;
     let current = 0;
     while (current + 1 < starts.length && starts[current + 1] <= now) current++;
@@ -118,11 +122,12 @@ export function openStream(audio: HTMLAudioElement, track: Recording, fail: () =
   source.addEventListener("sourceopen", () => { start().catch(failed); }, { once: true, signal });
   if (managed) source.addEventListener("startstreaming", pump, { signal });
   audio.addEventListener("error", failed, { signal });
+  audio.addEventListener("play", pump, { signal });
   audio.addEventListener("timeupdate", pump, { signal });
   audio.addEventListener("seeking", pump, { signal });
-  if (saved) {
+  if (offset > 0) {
     audio.addEventListener("loadedmetadata", () => {
-      audio.currentTime = saved.offset;
+      audio.currentTime = offset;
     }, { signal, once: true });
   }
   audio.src = url;

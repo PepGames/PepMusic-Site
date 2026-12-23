@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { limits, statements, validEmail, validPage } from "./wording";
+import { submitContact, type Preview, type Retry } from "./submit";
 import { Turnstile } from "./Turnstile";
 
 type Groups = Record<string, { slug: string; title: string }[]>;
-type Preview = { subject: string; text: string };
 const siteKey = process.env.NEXT_PUBLIC_PEPMUSIC_CONTACT_SITE_KEY?.trim() ?? "";
 const subscribe = () => () => {};
 function mode() {
@@ -14,13 +14,6 @@ function mode() {
   if (siteKey && location.origin === "https://music.pepuniverse.com") return "live";
   return "off";
 }
-
-const failure: Record<number, string> = {
-  400: "Check the required fields and email address, then try again.",
-  403: "Verification failed. Please verify again.",
-  413: "This message is too long. Shorten it and try again.",
-  429: "Too many attempts. Please wait a minute and try again.",
-};
 
 function RightsFields({ groups }: { groups: Groups }) {
   const [other, setOther] = useState(false);
@@ -81,15 +74,19 @@ export function ContactForm({ groups }: { groups: Groups }) {
   const [token, setToken] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const [retry, setRetry] = useState<Retry>("none");
   const [error, setError] = useState("");
   const [result, setResult] = useState<Preview | "sent" | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const blocked = busy || (!live && !local) || (live && !token) || (rights && !acknowledged);
+  const blocked = busy || (!live && !local) || (live && !token) || (rights && !acknowledged) || retry === "confirm";
+  const submitLabel = local ? "Preview email" : retry !== "none" ? "Send again" : rights ? "Submit request" : "Send message";
 
   function reset() {
     setRights(false);
     setAcknowledged(false);
+    setRetry("none");
     setError("");
     setToken("");
     setAttempt(value => value + 1);
@@ -98,39 +95,34 @@ export function ContactForm({ groups }: { groups: Groups }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (blocked || result) return;
+    if (blocked || inFlight.current || result) return;
     const current = event.currentTarget;
     const message = fieldsFor(current, rights);
     if (!message) return;
+    inFlight.current = true;
     setBusy(true);
     setError("");
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20000);
     try {
-      const response = await fetch("/__contact/", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        credentials: "omit", cache: "no-store", redirect: "error", signal: controller.signal,
-        body: JSON.stringify({ message, token }),
-      });
-      if (!response.ok && failure[response.status]) {
-        setError(failure[response.status]);
+      const outcome = await submitContact({ message, token, local, retry });
+      if (outcome.kind === "unknown") {
+        setRetry("confirm");
         return;
       }
-      const reply = await response.json();
-      if (!response.ok || reply?.ok !== true) throw new Error();
-      if (local) {
-        if (typeof reply.preview?.subject !== "string" || typeof reply.preview?.text !== "string") throw new Error();
-        setResult(reply.preview);
+      if (outcome.kind === "rejected") {
+        // Rejecting a retry says nothing about the earlier attempt.
+        if (retry === "approved") setRetry("confirm");
+        setError(local ? outcome.error : "This attempt wasn’t sent. " + outcome.error);
+        return;
+      }
+      if (outcome.kind === "preview") {
+        setResult(outcome.preview);
       } else {
         current.reset();
         setResult("sent");
       }
       requestAnimationFrame(() => heading.current?.focus());
-    } catch {
-      setError(local ? "Preview unavailable. Check the local server and try again." :
-        "We couldn’t confirm delivery. Your message is still here. Please try again later.");
     } finally {
-      clearTimeout(timeout);
+      inFlight.current = false;
       setBusy(false);
       if (live) {
         setToken("");
@@ -178,8 +170,16 @@ export function ContactForm({ groups }: { groups: Groups }) {
         <p className="contact-privacy">{rights ? "All fields and confirmations are required." : "Email and message are required."} <Link href="/privacy/#contact-privacy" target="_blank" rel="noopener">Privacy notice ↗</Link></p>
         {live && !result && <Turnstile key={attempt} siteKey={siteKey} onToken={setToken} />}
         {error && <p role="alert">{error}</p>}
+        {retry !== "none" && <>
+          <p role="alert" id="contact-unconfirmed">We couldn’t confirm an earlier attempt. PepMusic may already have your message. Your draft is still here. You can wait for a reply or send again.</p>
+          <label className="contact-check">
+            <input type="checkbox" required checked={retry === "approved"} aria-describedby="contact-unconfirmed"
+              onChange={event => setRetry(event.target.checked ? "approved" : "confirm")} />
+            <span>I want to send again even if this creates a duplicate.</span>
+          </label>
+        </>}
         <div className="contact-buttons">
-          <button type="submit" disabled={blocked}>{busy ? "Please wait…" : local ? "Preview email" : rights ? "Submit request" : "Send message"}</button>
+          <button type="submit" disabled={blocked}>{busy ? "Please wait…" : submitLabel}</button>
           <button type="reset">Clear</button>
         </div>
       </fieldset>

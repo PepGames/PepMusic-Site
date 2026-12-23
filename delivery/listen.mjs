@@ -1,13 +1,26 @@
 // Standalone Worker for the music host's /__listen/ route only. No public R2
 // URLs, redirects, credentials in links or endpoints for querying play counts.
 import { playThresholdMs } from "../components/player/play-count.ts";
+import { recordingIndex, selectRecordings } from "./release.mjs";
 
 const site = "https://music.pepuniverse.com";
 const root = "/__listen/";
 const cookie = "__Host-pepListen";
 const lifetime = 6 * 60 * 60 * 1000;
 const encode = new TextEncoder();
-const isTrack = /^[a-z0-9-]+\/[a-z0-9-]+$/;
+// A revision is immutable. Cache only parsed metadata, never request-bound
+// streams or promises. Reapply current approvals and pauses on every request.
+const indexes = new WeakMap();
+
+async function packageIndex(bucket, revision) {
+  const cached = indexes.get(bucket);
+  if (cached?.revision === revision) return cached.index;
+  const object = await bucket.get(revision + "/catalog.json");
+  if (!object) throw new Error("Missing audio catalog");
+  const index = recordingIndex(await object.json());
+  indexes.set(bucket, { revision, index });
+  return index;
+}
 
 function response(status, body = null, extra = {}) {
   return new Response(body, { status, headers: {
@@ -42,7 +55,7 @@ async function signer(secret, revision) {
   };
 }
 
-async function report(request, db, auth, session, now, paused) {
+async function report(request, db, auth, session, now, visible) {
   // workerd can expose a zero-length POST as an empty stream. Require a
   // header-only report without assuming the stream itself is null.
   if (request.headers.get("origin") !== site ||
@@ -52,8 +65,8 @@ async function report(request, db, auth, session, now, paused) {
   if (!receipt) return response(403);
   const [track, stamp, nonce] = receipt.split(".");
   const issued = Number(stamp);
-  if (paused.has(track)) return response(404);
-  if (!nonce || !isTrack.test(track) || !Number.isSafeInteger(issued) ||
+  if (!visible.has(track)) return response(404);
+  if (!nonce || !Number.isSafeInteger(issued) ||
       now - issued < playThresholdMs || now - issued >= lifetime) return response(403);
 
   // D1 rolls the whole batch back on a duplicate nonce, including concurrent retries.
@@ -81,10 +94,7 @@ async function serve(request, env) {
   const path = url.pathname.slice(root.length);
   if (request.method !== (path === "play" ? "POST" : "GET")) return response(405);
   const revision = env.PEPMUSIC_REVISION;
-  if (!revision || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(revision)) return response(503);
-  const excluded = (env.PEPMUSIC_PAUSED ?? "").trim();
-  const paused = new Set(excluded ? excluded.split(",").map(name => name.trim()) : []);
-  for (const name of paused) if (!isTrack.test(name)) return response(503);
+  if (typeof revision !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(revision)) return response(503);
 
   const now = Date.now();
   const auth = await signer(env.SESSION_SECRET, revision);
@@ -98,24 +108,23 @@ async function serve(request, env) {
   // The rate binding uses transient keys. Never put addresses into the plays DB.
   const group = catalog ? "catalog:" + (headers.get("cf-connecting-ip") ?? "unknown") : "stream:" + session;
   if (!(await env.LIMITER.limit({ key: group })).success) return response(429);
-  if (path === "play") return report(request, env.COUNTS, auth, session, now, paused);
+  const index = await packageIndex(env.AUDIO, revision);
+  const visible = selectRecordings(index, env.PEPMUSIC_APPROVED, env.PEPMUSIC_PAUSED);
+  if (path === "play") return report(request, env.COUNTS, auth, session, now, visible);
 
   if (catalog) {
-    const object = await env.AUDIO.get(revision + "/catalog.json");
-    if (!object) return response(503);
-    const { tracks } = await object.json();
-    const visible = tracks.filter(track => !paused.has(track.slug))
-      .map(({ slug, seconds, rate, bits, starts }) => ({ slug, seconds, rate, bits, starts }));
     const result = { "Content-Type": "application/json" };
     if (!valid) {
       const value = await auth.sign("session", now + "." + crypto.randomUUID());
       result["Set-Cookie"] = cookie + "=" + value + "; Path=/; Secure; HttpOnly; SameSite=Strict";
     }
-    return response(200, JSON.stringify({ tracks: visible }), result);
+    return response(200, JSON.stringify({ tracks: [...visible.values()] }), result);
   }
 
   const match = /^([a-z0-9-]+\/[a-z0-9-]+)\/(key|init|0|[1-9]\d{0,4})$/.exec(path);
-  if (!match || paused.has(match[1])) return response(404);
+  if (!match || !visible.has(match[1])) return response(404);
+  if (match[2] !== "key" && match[2] !== "init" &&
+      Number(match[2]) >= visible.get(match[1]).starts.length) return response(404);
   const object = await env.AUDIO.get(revision + "/" + path);
   if (!object) return response(404);
   const extra = { "Content-Type": "application/octet-stream" };
