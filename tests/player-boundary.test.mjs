@@ -14,13 +14,15 @@ test("the static export contains no masters, preview source map, media keys or s
   }
 });
 
-test("the privacy notice describes the local five-second rule and private aggregates", async () => {
+test("the privacy notice covers visitor data without disclosing preview internals", async () => {
   const page = await readFile(new URL("../out/privacy/index.html", import.meta.url), "utf8");
-  assert.match(page, /local preview/);
-  assert.match(page, /five seconds of playback/);
-  assert.match(page, /private daily totals/);
-  assert.match(page, /UTC/);
-  assert.match(page, /one-time code/);
+  assert.match(page, /hosting and security providers/);
+  assert.match(page, /IP address/);
+  assert.match(page, /session cookie/);
+  assert.match(page, /aggregate play counts/);
+  assert.match(page, /YouTube only when you press play/);
+  assert.ok(page.includes('href="https://policies.google.com/privacy"'));
+  assert.doesNotMatch(page, /five seconds|local preview|preview computer|one-time code|six hours|business email|private daily totals|\bUTC\b/i);
 });
 
 test("the packer rejects incomplete, relative and duplicate input maps before launching FFmpeg", async () => {
