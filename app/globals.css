@@ -83,13 +83,13 @@ a:hover, button:hover { text-decoration: underline; text-underline-offset: .22em
   border: 0;
 }
 
-.home-profiles nav, .listening-links, .network-links, .legal-links {
+.network-links, .legal-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: .15rem 1.2rem;
 }
-.listening-links a, .song-video-external {
+.song-video-external {
   display: inline-flex;
   align-items: center;
   gap: .45rem;
@@ -98,28 +98,8 @@ a:hover, button:hover { text-decoration: underline; text-underline-offset: .22em
   text-decoration: underline 1px var(--release-accent);
   text-underline-offset: .25em;
 }
-.listening-links a:hover, .song-video-external:hover { text-decoration-color: currentColor; }
+.song-video-external:hover { text-decoration-color: currentColor; }
 .platform-icon { flex: none; width: 24px; height: 24px; }
-
-/* Stack each mark above its label when three services need a narrower row. */
-.tl-record, .tl-reading-info, .tl-lyric-excerpt figure, .home-profiles, .listening {
-  container-type: inline-size;
-}
-@container (max-width: 26rem) {
-  .home-profiles nav, .listening-links:has(> a:nth-child(3)), .tl-record .tl-pending ul {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, max-content));
-    column-gap: clamp(.7rem, 5cqi, 1.5rem);
-  }
-  .treeline-home .home-profiles nav a, .listening-links:has(> a:nth-child(3)) a, .tl-record .tl-pending li {
-    flex-direction: column;
-    text-align: center;
-    gap: .3rem;
-    padding-block: .4rem;
-    font-size: .85rem;
-    overflow-wrap: anywhere;
-  }
-}
 
 .network-footer {
   display: flex;

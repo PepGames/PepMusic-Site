@@ -1,11 +1,3 @@
-export const platformNames = [
-  "Spotify",
-  "Apple Music",
-  "YouTube Music",
-  "SoundCloud",
-] as const;
-
-export type PlatformName = (typeof platformNames)[number];
 export type ReleaseKind =
   | "album"
   | "ep"
@@ -17,14 +9,6 @@ export type ReleaseKind =
   | "snippet";
 export type ReleaseVisibility = "public" | "draft" | "hidden-review";
 export type ReleaseStatus = "upcoming" | "released" | "archive";
-export type PlatformStatus = "live" | "coming-soon" | "unavailable";
-
-export type PlatformDestination = {
-  platform: PlatformName;
-  status: PlatformStatus;
-  url?: string;
-  label?: string;
-};
 
 export type CatalogSource = {
   provider: "owner" | "SoundCloud" | "official-channel";
@@ -42,7 +26,6 @@ export type Track = {
   releaseDate?: string;
   publishedAt?: string;
   description?: string;
-  platforms?: PlatformDestination[];
   video?: YouTubeVideo;
   sources?: CatalogSource[];
   credits?: Credit[];
@@ -79,36 +62,16 @@ export type CatalogItem = {
   notes?: string[];
   lyricsFile?: string;
   video?: YouTubeVideo;
-  platforms: PlatformDestination[];
   sources: CatalogSource[];
   featured?: boolean;
   catalogOrder: number;
 };
 
-export const artistProfiles: PlatformDestination[] = [
-  { platform: "Spotify", status: "live", url: "https://open.spotify.com/artist/73gupmK33Bhqtq1JSH1dGA", label: "Pep on Spotify" },
-  { platform: "Apple Music", status: "live", url: "https://music.apple.com/us/artist/pep/1522338985", label: "Pep on Apple Music" },
-  { platform: "YouTube Music", status: "live", url: "https://music.youtube.com/channel/UCWyPuEkBxEXbzWQ4H_iTh5Q", label: "Pep on YouTube Music" },
-];
-
 const researchedOn = "2026-08-11";
 
-type VerifiedTrackInput = Omit<Track, "platforms" | "video" | "sources"> & {
-  soundCloudSlug?: string;
-  spotify?: string;
-  appleMusic?: string;
-  youtubeId?: string;
-};
+type VerifiedTrackInput = Omit<Track, "video" | "sources"> & { youtubeId?: string };
 
-function verifiedTrack({ soundCloudSlug, spotify, appleMusic, youtubeId, ...track }: VerifiedTrackInput): Track {
-  const platforms: PlatformDestination[] = [
-    ...(spotify ? [{ platform: "Spotify" as const, status: "live" as const, url: spotify }] : []),
-    ...(appleMusic ? [{ platform: "Apple Music" as const, status: "live" as const, url: appleMusic }] : []),
-    ...(youtubeId ? [{ platform: "YouTube Music" as const, status: "live" as const, url: `https://music.youtube.com/watch?v=${youtubeId}` }] : []),
-  ];
-  if (soundCloudSlug) {
-    platforms.push({ platform: "SoundCloud", status: "live", url: `https://soundcloud.com/pepmusicuniverse/${soundCloudSlug}` });
-  }
+function verifiedTrack({ youtubeId, ...track }: VerifiedTrackInput): Track {
   const sources: CatalogSource[] = [
     {
       provider: "SoundCloud",
@@ -125,7 +88,6 @@ function verifiedTrack({ soundCloudSlug, spotify, appleMusic, youtubeId, ...trac
 
   return {
     ...track,
-    platforms,
     video: youtubeId ? { id: youtubeId, title: `${track.title} by Pep` } : undefined,
     sources,
   };
@@ -143,11 +105,6 @@ function songCredits(beatProducer: string | string[], mixingAndMastering: string
 const pepLyricsCredit: Credit[] = [{ role: "Lyrics", name: "Pep" }];
 
 const growthReleaseDate = "2026-12-24";
-const growthPlatforms: PlatformDestination[] = [
-  { platform: "Spotify", status: "coming-soon" },
-  { platform: "Apple Music", status: "coming-soon" },
-  { platform: "YouTube Music", status: "coming-soon" },
-];
 
 function growthTrack(
   slug: string,
@@ -196,7 +153,6 @@ export const catalog: CatalogItem[] = [
       growthTrack("much-to-lose", "Much to Lose", "Ioannis"),
       growthTrack("goat", "G.O.A.T.", "Ioannis"),
     ],
-    platforms: growthPlatforms,
     sources: [
       {
         provider: "owner",
@@ -224,17 +180,12 @@ export const catalog: CatalogItem[] = [
     ],
     releaseDate: "2018-06-27",
     tracks: [
-      verifiedTrack({ slug: "work", title: "Work", lyricsFile: "twohalves/work.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:07Z", spotify: "https://open.spotify.com/track/7KxIAoobcxybEvzcAlPoZo", appleMusic: "https://music.apple.com/us/album/work/1522353508?i=1522353510", youtubeId: "H7JiFQ98PMw" }),
-      verifiedTrack({ slug: "my-crew", title: "My Crew", lyricsFile: "twohalves/mycrew.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:05Z", spotify: "https://open.spotify.com/track/4BtUsxEMTuJV5oXIQzw6Y8", appleMusic: "https://music.apple.com/us/album/my-crew/1522353508?i=1522353511", youtubeId: "Jhd1UbgVFi0" }),
-      verifiedTrack({ slug: "until-i-die", title: "Until I Die", lyricsFile: "twohalves/untilidie.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:02Z", spotify: "https://open.spotify.com/track/3UeQcBG44yWIk9L8zc1hCW", appleMusic: "https://music.apple.com/us/album/until-i-die/1522353508?i=1522353512", youtubeId: "vPLa9YaxJ4c" }),
-      verifiedTrack({ slug: "prayers", title: "Prayers", lyricsFile: "twohalves/prayers.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:00Z", spotify: "https://open.spotify.com/track/0GsOu13HuNdi1wXAsuwFnv", appleMusic: "https://music.apple.com/us/album/prayers/1522353508?i=1522353514", youtubeId: "Ufb-v6CcTdA" }),
-      verifiedTrack({ slug: "devils-love-song", title: "Devil's Love Song", lyricsFile: "twohalves/devilslovesong.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:53:57Z", spotify: "https://open.spotify.com/track/6L6gaJFQRmMRctv1XzO8v8", appleMusic: "https://music.apple.com/us/album/devils-love-song/1522353508?i=1522353515", youtubeId: "i9qsdiUeGnA" }),
-      verifiedTrack({ slug: "rock-bottom", title: "Rock Bottom", lyricsFile: "twohalves/rockbottom.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-28", publishedAt: "2018-06-28T16:53:55Z", spotify: "https://open.spotify.com/track/063DeslQCbnH6A6wNPJrPY", appleMusic: "https://music.apple.com/us/album/rock-bottom/1522353508?i=1522353636", youtubeId: "uBgpLewJILU" }),
-    ],
-    platforms: [
-      { platform: "Spotify", status: "live", url: "https://open.spotify.com/album/2GLetlbMZy8SnlER2n5kmI" },
-      { platform: "Apple Music", status: "live", url: "https://music.apple.com/us/album/two-halves-and-two-paths-ep/1522353508" },
-      { platform: "YouTube Music", status: "live", url: "https://music.youtube.com/playlist?list=OLAK5uy_nMCYfYofCbr38erk5mYlkaN0yEgnDbPxQ" },
+      verifiedTrack({ slug: "work", title: "Work", lyricsFile: "twohalves/work.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:07Z", youtubeId: "H7JiFQ98PMw" }),
+      verifiedTrack({ slug: "my-crew", title: "My Crew", lyricsFile: "twohalves/mycrew.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:05Z", youtubeId: "Jhd1UbgVFi0" }),
+      verifiedTrack({ slug: "until-i-die", title: "Until I Die", lyricsFile: "twohalves/untilidie.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:02Z", youtubeId: "vPLa9YaxJ4c" }),
+      verifiedTrack({ slug: "prayers", title: "Prayers", lyricsFile: "twohalves/prayers.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:54:00Z", youtubeId: "Ufb-v6CcTdA" }),
+      verifiedTrack({ slug: "devils-love-song", title: "Devil's Love Song", lyricsFile: "twohalves/devilslovesong.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-27", publishedAt: "2018-06-28T16:53:57Z", youtubeId: "i9qsdiUeGnA" }),
+      verifiedTrack({ slug: "rock-bottom", title: "Rock Bottom", lyricsFile: "twohalves/rockbottom.txt", credits: songCredits("Airavata", "Pep"), releaseDate: "2018-06-28", publishedAt: "2018-06-28T16:53:55Z", youtubeId: "uBgpLewJILU" }),
     ],
     sources: [
       { provider: "owner", note: "Pep confirmed the title, format, and 2018 release year." },
@@ -264,21 +215,16 @@ export const catalog: CatalogItem[] = [
     ],
     releaseDate: "2017-12-24",
     tracks: [
-      verifiedTrack({ slug: "i-will-rejoice", title: "I Will Rejoice", lyricsFile: "descent/iwillrejoice.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:34Z", spotify: "https://open.spotify.com/track/6bzxxVihsodNHpoLoD812r", appleMusic: "https://music.apple.com/us/album/i-will-rejoice/1523728261?i=1523728262", youtubeId: "ETB27ciRgIM" }),
-      verifiedTrack({ slug: "i-know", title: "I Know", lyricsFile: "descent/iknow.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-25", publishedAt: "2017-12-25T16:25:30Z", spotify: "https://open.spotify.com/track/6ao176qn6pDFyvDKFW4l2E", appleMusic: "https://music.apple.com/us/album/i-know/1523728261?i=1523728263", youtubeId: "AgeM3AAS54E" }),
-      verifiedTrack({ slug: "product-of-everything", title: "Product of Everything", lyricsFile: "descent/productofeverything.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-25", publishedAt: "2017-12-25T16:25:27Z", spotify: "https://open.spotify.com/track/6JXpL3seE3jPbZvZ9tYFFn", appleMusic: "https://music.apple.com/us/album/product-of-everything/1523728261?i=1523728264", youtubeId: "ZfhaCE7sGZ4" }),
-      verifiedTrack({ slug: "diamonds", title: "Diamonds", lyricsFile: "descent/diamonds.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-11-28", publishedAt: "2017-11-28T23:16:31Z", description: "\"Diamonds\" off the upcoming mixtape \"The Descent\" dropping this Christmas.", spotify: "https://open.spotify.com/track/26Echoivp6ByV07vC3VR2w", appleMusic: "https://music.apple.com/us/album/diamonds/1523728261?i=1523728265", youtubeId: "jlLt8rYBElk" }),
-      verifiedTrack({ slug: "bandsonit", title: "bandsonit", lyricsFile: "descent/bandsonit.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:20Z", spotify: "https://open.spotify.com/track/3nX3ziXmOG0zDjmM6mUgGz", appleMusic: "https://music.apple.com/us/album/bandsonit/1523728261?i=1523728356", youtubeId: "Nj9cIb9Kdgo" }),
-      verifiedTrack({ slug: "fuck-everybody", title: "Fuck Everybody", lyricsFile: "descent/fuckeverybody.txt", credits: songCredits("BriggityBrax", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:16Z", spotify: "https://open.spotify.com/track/1lnNuHNIjkQMAPj0Mc6wRn", appleMusic: "https://music.apple.com/us/album/f-k-everybody/1523728261?i=1523728357", youtubeId: "zaQDggmaL6o" }),
-      verifiedTrack({ slug: "my-turn", title: "My Turn", lyricsFile: "descent/myturn.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:13Z", spotify: "https://open.spotify.com/track/3jeVCyWp9Zx2zd6rw4eOuN", appleMusic: "https://music.apple.com/us/album/my-turn/1523728261?i=1523728358", youtubeId: "KDtUaYLz2kc" }),
-      verifiedTrack({ slug: "missed-opportunities", title: "Missed Opportunities", lyricsFile: "descent/missedopportunities.txt", credits: songCredits("BriggityBrax", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:08Z", spotify: "https://open.spotify.com/track/036UAJ9ke5zW2UBFdWsLF9", appleMusic: "https://music.apple.com/us/album/missed-opportunities/1523728261?i=1523728359", youtubeId: "U-EDsSAO0s4" }),
-      verifiedTrack({ slug: "the-struggle", title: "The Struggle", lyricsFile: "descent/thestruggle.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:04Z", spotify: "https://open.spotify.com/track/0Zeon1VGVJ37UWFoaHgCMp", appleMusic: "https://music.apple.com/us/album/the-struggle/1523728261?i=1523728360", youtubeId: "mWCdML4SoLY" }),
-      verifiedTrack({ slug: "gone", title: "Gone", lyricsFile: "descent/gone.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-25", publishedAt: "2017-12-25T16:25:00Z", spotify: "https://open.spotify.com/track/1bPSfOQuXY4WWAjwk5h6Hs", appleMusic: "https://music.apple.com/us/album/gone/1523728261?i=1523728361", youtubeId: "8cxmWHhap50" }),
-    ],
-    platforms: [
-      { platform: "Spotify", status: "live", url: "https://open.spotify.com/album/7wWQmQHlwLOUbVQrr8Lrli" },
-      { platform: "Apple Music", status: "live", url: "https://music.apple.com/us/album/the-descent/1523728261" },
-      { platform: "YouTube Music", status: "live", url: "https://music.youtube.com/playlist?list=OLAK5uy_n29ZS5cIizUjZw5LTx45AJU8WOFtpLbNE" },
+      verifiedTrack({ slug: "i-will-rejoice", title: "I Will Rejoice", lyricsFile: "descent/iwillrejoice.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:34Z", youtubeId: "ETB27ciRgIM" }),
+      verifiedTrack({ slug: "i-know", title: "I Know", lyricsFile: "descent/iknow.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-25", publishedAt: "2017-12-25T16:25:30Z", youtubeId: "AgeM3AAS54E" }),
+      verifiedTrack({ slug: "product-of-everything", title: "Product of Everything", lyricsFile: "descent/productofeverything.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-25", publishedAt: "2017-12-25T16:25:27Z", youtubeId: "ZfhaCE7sGZ4" }),
+      verifiedTrack({ slug: "diamonds", title: "Diamonds", lyricsFile: "descent/diamonds.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-11-28", publishedAt: "2017-11-28T23:16:31Z", description: "\"Diamonds\" off the upcoming mixtape \"The Descent\" dropping this Christmas.", youtubeId: "jlLt8rYBElk" }),
+      verifiedTrack({ slug: "bandsonit", title: "bandsonit", lyricsFile: "descent/bandsonit.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:20Z", youtubeId: "Nj9cIb9Kdgo" }),
+      verifiedTrack({ slug: "fuck-everybody", title: "Fuck Everybody", lyricsFile: "descent/fuckeverybody.txt", credits: songCredits("BriggityBrax", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:16Z", youtubeId: "zaQDggmaL6o" }),
+      verifiedTrack({ slug: "my-turn", title: "My Turn", lyricsFile: "descent/myturn.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:13Z", youtubeId: "KDtUaYLz2kc" }),
+      verifiedTrack({ slug: "missed-opportunities", title: "Missed Opportunities", lyricsFile: "descent/missedopportunities.txt", credits: songCredits("BriggityBrax", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:08Z", youtubeId: "U-EDsSAO0s4" }),
+      verifiedTrack({ slug: "the-struggle", title: "The Struggle", lyricsFile: "descent/thestruggle.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-24", publishedAt: "2017-12-25T16:25:04Z", youtubeId: "mWCdML4SoLY" }),
+      verifiedTrack({ slug: "gone", title: "Gone", lyricsFile: "descent/gone.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-12-25", publishedAt: "2017-12-25T16:25:00Z", youtubeId: "8cxmWHhap50" }),
     ],
     sources: [
       { provider: "owner", note: "Pep confirmed the title, format, and 2017 release year." },
@@ -307,34 +253,25 @@ export const catalog: CatalogItem[] = [
       "Lift Off is Pep’s first mixtape. Its 14 songs center on Pep’s life up to that point and his dreams for the future.",
     ],
     tracks: [
-      verifiedTrack({ slug: "interstellar", title: "Interstellar", lyricsFile: "liftoff/interstellar.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-04", publishedAt: "2017-05-04T15:41:40Z", soundCloudSlug: "interstellar" }),
-      verifiedTrack({ slug: "keep-your-head-up", title: "Keep Your Head Up", lyricsFile: "liftoff/keepyourheadup.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:38Z", soundCloudSlug: "keep-your-head-up" }),
-      verifiedTrack({ slug: "unapproachable", title: "Unapproachable", lyricsFile: "liftoff/unapproachable.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-04", publishedAt: "2017-05-04T15:41:35Z", soundCloudSlug: "unapproachable" }),
-      verifiedTrack({ slug: "the-best", title: "The Best", featuredArtists: ["$uicide Kent"], lyricsFile: "liftoff/thebest.txt", credits: songCredits("Syndrome", "Full Tilt Productions", "$uicide Kent"), releaseDate: "2017-05-04", publishedAt: "2017-05-04T15:41:34Z", soundCloudSlug: "the-best-feat-suicide-kent" }),
-      verifiedTrack({ slug: "soothe-my-soul", title: "Soothe My Soul", lyricsFile: "liftoff/soothemysoul.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:33Z", soundCloudSlug: "soothe-my-soul" }),
-      verifiedTrack({ slug: "dreams", title: "Dreams", lyricsFile: "liftoff/dreams.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:31Z", soundCloudSlug: "dreams-1" }),
-      verifiedTrack({ slug: "no-pressure", title: "No Pressure", lyricsFile: "liftoff/nopressure.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:29Z", soundCloudSlug: "no-pressure-1" }),
-      verifiedTrack({ slug: "take-me-away", title: "Take Me Away", lyricsFile: "liftoff/takemeaway.txt", credits: songCredits("BriggityBrax", "Full Tilt Productions", "$uicide Kent"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:28Z", soundCloudSlug: "take-me-away" }),
-      verifiedTrack({ slug: "the-fool", title: "The Fool", lyricsFile: "liftoff/thefool.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:27Z", soundCloudSlug: "the-fool" }),
-      verifiedTrack({ slug: "alone", title: "Alone", lyricsFile: "liftoff/alone.txt", credits: songCredits("Airavata", "Full Tilt Productions"), releaseDate: "2017-05-04", publishedAt: "2017-05-04T15:41:26Z", soundCloudSlug: "alone-prod-airavata" }),
-      verifiedTrack({ slug: "phenomenon", title: "Phenomenon", lyricsFile: "liftoff/phenomenon.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:24Z", soundCloudSlug: "phenomenon-1" }),
-      verifiedTrack({ slug: "me", title: "Me", lyricsFile: "liftoff/me.txt", credits: songCredits("Airavata", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:24Z", soundCloudSlug: "me-prod-airavata" }),
-      verifiedTrack({ slug: "circles", title: "Circles", featuredArtists: ["$uicide Kent"], lyricsFile: "liftoff/circles.txt", credits: songCredits("Pep", "Full Tilt Productions", "$uicide Kent"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:22Z", soundCloudSlug: "circles-feat-suicide-kent" }),
-      verifiedTrack({ slug: "may", title: "May (Bonus Track)", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:21Z", soundCloudSlug: "may-bonus-track" }),
-    ],
-    platforms: [
-      {
-        platform: "SoundCloud",
-        status: "live",
-        url: "https://soundcloud.com/pepmusicuniverse/sets/lift-off",
-        label: "Play on SoundCloud",
-      },
+      verifiedTrack({ slug: "interstellar", title: "Interstellar", lyricsFile: "liftoff/interstellar.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-04", publishedAt: "2017-05-04T15:41:40Z" }),
+      verifiedTrack({ slug: "keep-your-head-up", title: "Keep Your Head Up", lyricsFile: "liftoff/keepyourheadup.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:38Z" }),
+      verifiedTrack({ slug: "unapproachable", title: "Unapproachable", lyricsFile: "liftoff/unapproachable.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-04", publishedAt: "2017-05-04T15:41:35Z" }),
+      verifiedTrack({ slug: "the-best", title: "The Best", featuredArtists: ["$uicide Kent"], lyricsFile: "liftoff/thebest.txt", credits: songCredits("Syndrome", "Full Tilt Productions", "$uicide Kent"), releaseDate: "2017-05-04", publishedAt: "2017-05-04T15:41:34Z" }),
+      verifiedTrack({ slug: "soothe-my-soul", title: "Soothe My Soul", lyricsFile: "liftoff/soothemysoul.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:33Z" }),
+      verifiedTrack({ slug: "dreams", title: "Dreams", lyricsFile: "liftoff/dreams.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:31Z" }),
+      verifiedTrack({ slug: "no-pressure", title: "No Pressure", lyricsFile: "liftoff/nopressure.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:29Z" }),
+      verifiedTrack({ slug: "take-me-away", title: "Take Me Away", lyricsFile: "liftoff/takemeaway.txt", credits: songCredits("BriggityBrax", "Full Tilt Productions", "$uicide Kent"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:28Z" }),
+      verifiedTrack({ slug: "the-fool", title: "The Fool", lyricsFile: "liftoff/thefool.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:27Z" }),
+      verifiedTrack({ slug: "alone", title: "Alone", lyricsFile: "liftoff/alone.txt", credits: songCredits("Airavata", "Full Tilt Productions"), releaseDate: "2017-05-04", publishedAt: "2017-05-04T15:41:26Z" }),
+      verifiedTrack({ slug: "phenomenon", title: "Phenomenon", lyricsFile: "liftoff/phenomenon.txt", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:24Z" }),
+      verifiedTrack({ slug: "me", title: "Me", lyricsFile: "liftoff/me.txt", credits: songCredits("Airavata", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:24Z" }),
+      verifiedTrack({ slug: "circles", title: "Circles", featuredArtists: ["$uicide Kent"], lyricsFile: "liftoff/circles.txt", credits: songCredits("Pep", "Full Tilt Productions", "$uicide Kent"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:22Z" }),
+      verifiedTrack({ slug: "may", title: "May (Bonus Track)", credits: songCredits("Pep", "Full Tilt Productions"), releaseDate: "2017-05-03", publishedAt: "2017-05-04T15:41:21Z" }),
     ],
     sources: [
       { provider: "owner", note: "Pep confirmed the title, format, and SoundCloud availability, and authorized SoundCloud dates as the official catalog dates." },
       {
         provider: "SoundCloud",
-        url: "https://soundcloud.com/pepmusicuniverse/sets/lift-off",
         retrievedOn: researchedOn,
         note: "Direct official playlist verifies the description, fourteen-track sequence, and May 4, 2017 release date. Owner-confirmed album classification remains authoritative.",
       },
@@ -359,11 +296,6 @@ export const catalog: CatalogItem[] = [
     lyricsFile: "singles/achievement.txt",
     credits: pepLyricsCredit,
     video: { id: "KxR5OsiWIpk", title: "Achievement by Pep" },
-    platforms: [
-      { platform: "Spotify", status: "live", url: "https://open.spotify.com/track/0QQTenZr3WcBV5tOfuJJrw" },
-      { platform: "Apple Music", status: "live", url: "https://music.apple.com/us/album/achievement/1633337349?i=1633337350" },
-      { platform: "YouTube Music", status: "live", url: "https://music.youtube.com/watch?v=KxR5OsiWIpk" },
-    ],
     sources: [
       {
         provider: "SoundCloud",
@@ -393,11 +325,6 @@ export const catalog: CatalogItem[] = [
     lyricsFile: "singles/mistakes.txt",
     credits: pepLyricsCredit,
     video: { id: "xCjGH1qGb2s", title: "Mistakes! by Pep" },
-    platforms: [
-      { platform: "Spotify", status: "live", url: "https://open.spotify.com/track/3hqHwZG4W90dZW4hX9p5th" },
-      { platform: "Apple Music", status: "live", url: "https://music.apple.com/us/album/mistakes/1623253802?i=1623253803" },
-      { platform: "YouTube Music", status: "live", url: "https://music.youtube.com/watch?v=xCjGH1qGb2s" },
-    ],
     sources: [
       {
         provider: "SoundCloud",
@@ -427,13 +354,8 @@ export const catalog: CatalogItem[] = [
     lyricsFile: "singles/gho5t.txt",
     credits: pepLyricsCredit,
     video: { id: "YN9UdZub3Tk", title: "GHO5T by Pep" },
-    platforms: [
-      { platform: "Spotify", status: "live", url: "https://open.spotify.com/track/0UFIfQ6kSPcBXbNyHAIbRu" },
-      { platform: "Apple Music", status: "live", url: "https://music.apple.com/us/album/gh05t/1649841869?i=1649841871" },
-      { platform: "YouTube Music", status: "live", url: "https://music.youtube.com/watch?v=YN9UdZub3Tk" },
-    ],
     sources: [
-      { provider: "official-channel", url: "https://music.apple.com/us/album/gh05t-single/1649841869", retrievedOn: researchedOn, note: "Apple Music verifies the official release date and supplies the release artwork." },
+      { provider: "official-channel", retrievedOn: researchedOn, note: "Apple Music verifies the official release date and supplies the release artwork." },
       { provider: "SoundCloud", retrievedOn: researchedOn, note: "Direct destination, exact description, release date, and SoundCloud publication timestamp verified on Pep's official profile." },
       { provider: "official-channel", url: "https://www.youtube.com/watch?v=YN9UdZub3Tk", retrievedOn: researchedOn, note: "Song title and Pep - Topic attribution verified on the official YouTube destination." },
     ],
@@ -457,13 +379,8 @@ export const catalog: CatalogItem[] = [
     lyricsFile: "singles/fumble.txt",
     credits: pepLyricsCredit,
     video: { id: "hT4Jw4LspBE", title: "Fumble by Pep" },
-    platforms: [
-      { platform: "Spotify", status: "live", url: "https://open.spotify.com/track/7yGFlgmQ8vf4BPCHRVArzq" },
-      { platform: "Apple Music", status: "live", url: "https://music.apple.com/us/album/fumble/1644017107?i=1644017108" },
-      { platform: "YouTube Music", status: "live", url: "https://music.youtube.com/watch?v=hT4Jw4LspBE" },
-    ],
     sources: [
-      { provider: "official-channel", url: "https://music.apple.com/us/album/fumble-single/1644017107", retrievedOn: researchedOn, note: "Apple Music verifies the official release date and supplies the release artwork." },
+      { provider: "official-channel", retrievedOn: researchedOn, note: "Apple Music verifies the official release date and supplies the release artwork." },
       { provider: "SoundCloud", retrievedOn: researchedOn, note: "Direct remix destination, release date, and SoundCloud publication timestamp verified on Pep's official profile; no public description is present." },
       { provider: "official-channel", url: "https://www.youtube.com/watch?v=hT4Jw4LspBE", retrievedOn: researchedOn, note: "Song title and Pep - Topic attribution verified on the official YouTube destination." },
     ],
@@ -488,7 +405,6 @@ export const catalog: CatalogItem[] = [
     publishedAt: String(publishedAt),
     theme: "archive",
     summary: "Hidden pending editorial review.",
-    platforms: [],
     sources: [
       {
         provider: "SoundCloud" as const,
@@ -517,23 +433,6 @@ function validateCatalog(items: CatalogItem[]) {
     }
   };
 
-  const validateDestination = (owner: string, destination: PlatformDestination) => {
-    if (destination.status === "live" && !destination.url) {
-      errors.push(`${owner}: live ${destination.platform} destination requires a URL`);
-    }
-    if (destination.status !== "live" && destination.url) {
-      errors.push(`${owner}: non-live ${destination.platform} destination cannot have a URL`);
-    }
-    if (destination.url) {
-      try {
-        const parsed = new URL(destination.url);
-        if (parsed.protocol !== "https:") errors.push(`${owner}: platform URLs must use HTTPS`);
-      } catch {
-        errors.push(`${owner}: malformed ${destination.platform} URL`);
-      }
-    }
-  };
-
   for (const item of items) {
     if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug)) errors.push(`${item.title}: invalid slug`);
     if (slugs.has(item.slug)) errors.push(`${item.title}: duplicate slug`);
@@ -552,7 +451,6 @@ function validateCatalog(items: CatalogItem[]) {
     if ((item.kind === "album" || item.kind === "ep") && item.credits?.length) {
       errors.push(`${item.title}: project credits must be assigned to individual tracks`);
     }
-    for (const destination of item.platforms) validateDestination(item.title, destination);
     if (item.video && !/^[A-Za-z0-9_-]{11}$/.test(item.video.id)) errors.push(`${item.title}: invalid YouTube video ID`);
     const trackSlugs = new Set<string>();
     for (const track of item.tracks ?? []) {
@@ -565,12 +463,6 @@ function validateCatalog(items: CatalogItem[]) {
       if (track.releaseDate && !/^\d{4}-\d{2}-\d{2}$/.test(track.releaseDate)) errors.push(`${trackOwner}: invalid release date`);
       if (track.publishedAt && Number.isNaN(Date.parse(track.publishedAt))) errors.push(`${trackOwner}: invalid publication timestamp`);
       if (item.visibility === "public" && item.status === "archive" && !track.releaseDate) errors.push(`${trackOwner}: archived public tracks require an exact release date`);
-      const trackPlatforms = new Set<PlatformName>();
-      for (const destination of track.platforms ?? []) {
-        if (trackPlatforms.has(destination.platform)) errors.push(`${trackOwner}: duplicate ${destination.platform} destination`);
-        trackPlatforms.add(destination.platform);
-        validateDestination(trackOwner, destination);
-      }
       if (track.video && !/^[A-Za-z0-9_-]{11}$/.test(track.video.id)) errors.push(`${trackOwner}: invalid YouTube video ID`);
     }
   }

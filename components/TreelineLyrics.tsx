@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ListeningLinks } from "@/components/ListeningLinks";
 import { Lyrics } from "@/components/Lyrics";
 import { SongCredits } from "@/components/SongCredits";
 import { SongMedia } from "@/components/SongMedia";
@@ -20,8 +19,6 @@ export default function TreelineLyrics({ release, track }: ReaderProps) {
   const date = song.releaseDate && new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" })
     .format(new Date(`${song.releaseDate}T00:00:00Z`));
   const upcoming = release.status === "upcoming";
-  const showAlbumLinks = track && !track.platforms?.some(item => item.status === "live")
-    && release.platforms.some(item => item.status === "live");
 
   return (
     <main className="tl-lyric-reader" data-release={release.slug}>
@@ -35,12 +32,6 @@ export default function TreelineLyrics({ release, track }: ReaderProps) {
             {track?.featuredArtists?.length ? <p className="tl-featuring">Featuring {track.featuredArtists.join(", ")}</p> : null}
             {upcoming && date && <p className="tl-featuring">Coming <time dateTime={song.releaseDate}>{date}</time></p>}
             <PlayTrack release={release.slug} slug={song.slug} reader />
-            {showAlbumLinks ? (
-              <>
-                <p className="tl-featuring">Listen to the album</p>
-                <ListeningLinks title={release.title} destinations={release.platforms} className="tl-listen" />
-              </>
-            ) : <ListeningLinks title={song.title} destinations={song.platforms ?? []} className="tl-listen" />}
             <details className="tl-record-info">
               <summary>Recording details</summary>
               <p>{release.artist}{!upcoming && date && <> · <time dateTime={song.releaseDate}>{date}</time></>}</p>

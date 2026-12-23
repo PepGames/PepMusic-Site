@@ -10,7 +10,9 @@ The static, data-driven official site for PepMusic and the music of Pep.
 
 The release catalog lives in `data/catalog.ts`. Only entries with `visibility: "public"` generate pages. Approved public lyric files live in `data/lyrics`. Album-track lyric pages are generated only when a public track has a `lyricsFile`. Keep unpublished lyrics and alternate versions in the private infrastructure repository. Pep approved the ten Growth lyrics for publication ahead of the album, including the original G.O.A.T.
 
-SoundCloud is a listening destination only for *Lift Off* and its tracks. Historical research timestamps remain in `publishedAt`, separate from confirmed `releaseDate` values. Artist and release destinations use stable platform URLs without optional sharing parameters.
+PepMusic hosts the local listening preview. Regular YouTube videos keep their watch links and load the embedded player only on request. The site omits artist profiles, external streaming services and pending platform announcements, including those for *Lift Off*. Historical research timestamps remain in `publishedAt`, separate from confirmed `releaseDate` values.
+
+If Pep decides to restore any services, local commit `78d7f6e` contains the previous catalog, link components, icons and tests. Inspect the old URLs with `git show 78d7f6e:data/catalog.ts` and verify each destination before reusing it.
 
 Production deployment, DNS, and the PepUniverse Cloudflare Worker are intentionally managed separately.
 
@@ -40,10 +42,10 @@ The preview issues a random one-use code with the audio key. The server accepts 
 
 The album is due December 24, 2026. The static site does not change on a timer.
 
-1. Verify each album URL against Pep’s artist identity and track list. In `data/catalog.ts`, update the matching `growthPlatforms` entries to `live` with canonical URLs. Keep pending services marked `coming-soon` and omit unavailable ones.
-2. When the album is live, change Growth’s status to `released`. The homepage listening strip switches from the featured EP when Growth is released and has a live destination. Readers show clearly labeled album links until song-specific destinations are supplied.
-3. Replace the upcoming and pending assertions in `tests/static-site.test.mjs` with checks for the verified URLs and released state. Run `npm test` and `npm run lint`, then check the homepage, archive, album, lyric links and share metadata on the preview. Follow the Infrastructure deployment runbook for production.
+1. Verify the public uploads on Pep’s YouTube channel against the track list. Add only confirmed video IDs to the corresponding songs in `data/catalog.ts`.
+2. When the album is live, change Growth’s status to `released` and update the upcoming and video assertions in `tests/static-site.test.mjs`. Keep the external service exclusions in place.
+3. Run `npm test` and `npm run lint`, then check the homepage, archive, album, lyrics, video links and share metadata on the preview. The local player and private audio remain separate from the public release. Follow the Infrastructure deployment runbook when publication is authorized.
 
-## Platform marks
+## YouTube icon
 
-The five local SVGs in `public/assets/platforms` come from [Simple Icons 16.0.0](https://github.com/simple-icons/simple-icons/tree/16.0.0/icons). See its [CC0 license](https://github.com/simple-icons/simple-icons/blob/16.0.0/LICENSE.md) and [brand disclaimer](https://github.com/simple-icons/simple-icons/blob/16.0.0/DISCLAIMER.md). The text beside each icon names the destination.
+The local `public/assets/platforms/youtube.svg` comes from [Simple Icons 16.0.0](https://github.com/simple-icons/simple-icons/tree/16.0.0/icons). See its [CC0 license](https://github.com/simple-icons/simple-icons/blob/16.0.0/LICENSE.md) and [brand disclaimer](https://github.com/simple-icons/simple-icons/blob/16.0.0/DISCLAIMER.md). The text beside the icon names the destination.

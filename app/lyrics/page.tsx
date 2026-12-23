@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
-import { ListeningLinks } from "@/components/ListeningLinks";
 import { getPublicRelease, getPublicTrack, growth } from "@/data/catalog";
 
 export const metadata: Metadata = {
@@ -44,7 +43,6 @@ export default function SongbookPage() {
                   <strong>{song.title}</strong>
                   <span>{release.kind === "single" ? "Single" : release.title}, {release.year}</span>
                 </figcaption>
-                <ListeningLinks destinations={song.platforms ?? []} title={song.title} className="tl-listen" />
                 <Link className="tl-full-link" href={href}>Full lyrics</Link>
               </figure>
               {release.artwork && <div className="tl-excerpt-art"><img src={release.artwork} alt={release.artworkAlt ?? `${release.title} cover`} /></div>}

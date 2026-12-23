@@ -13,7 +13,6 @@ export function NetworkFooter() {
         <span aria-label="PepMedia, coming later">PepMedia · Coming later</span>
       </nav>
       <nav className="legal-links" aria-label="Legal">
-        <Link href="/#find-pep">Find Pep</Link>
         <Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link>
       </nav>
       <p>© 2026 Pep. All rights reserved.</p>

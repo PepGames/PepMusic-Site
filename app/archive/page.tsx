@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ListeningLinks } from "@/components/ListeningLinks";
 import { formatKind, publicCatalog } from "@/data/catalog";
 
 export const metadata: Metadata = {
@@ -52,7 +51,6 @@ export default function ArchivePage() {
                       <img src={release.artwork} alt="" width="64" height="64" />{release.title}
                     </Link>
                     <span className="tl-record-meta">{formatKind(release.kind)} · {release.releaseDate ? monthDay.format(new Date(release.releaseDate + "T00:00:00Z")) : "Upcoming"}</span>
-                    <ListeningLinks destinations={release.platforms} title={release.title} className="tl-platforms" />
                   </li>
                 ))}</ul>
               </div>

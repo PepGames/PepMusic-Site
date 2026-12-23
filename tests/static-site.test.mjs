@@ -3,7 +3,6 @@ import { access, readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 
 const root = new URL("../out/", import.meta.url);
-const platforms = { Spotify: "open.spotify.com", "Apple Music": "music.apple.com", "YouTube Music": "music.youtube.com" };
 const publicSlugs = ["growth", "lift-off", "the-descent", "two-halves-and-two-paths", "achievement", "mistakes", "gho5t", "fumble"];
 const hiddenSlugs = ["done", "jaded", "gh05t", "fumble-remix", "work", "my-crew", "how-u-feel-snippet"];
 const growthTracks = ["light", "wambam", "timepiece", "tale-or-maid", "hml", "shoot-me-down", "had-enough", "luck", "much-to-lose", "goat"];
@@ -65,12 +64,6 @@ async function html(path) {
   return readFile(new URL(path, root), "utf8");
 }
 
-function checkListeningLinks(page, route) {
-  for (const [name, host] of Object.entries(platforms)) {
-    assert.ok(page.includes(`href="https://${host}/`), `${route} is missing its ${name} destination`);
-  }
-}
-
 test("exports every approved release and legal route", async () => {
   await Promise.all(publicSlugs.map((slug) => access(new URL(`${slug}/index.html`, root))));
   await access(new URL("privacy/index.html", root));
@@ -100,8 +93,7 @@ test("homepage is catalog-driven and links every public release", async () => {
   assert.match(page, /PepUniverse/);
   assert.match(page, /PepMedia/);
   assert.match(page, /href=["']\/archive/);
-  assert.match(page, /href=["']\/#find-pep/);
-  assert.match(page, /id="find-pep"/);
+  assert.match(page, /href=["']\/lyrics\/?["']/);
   for (const removed of ["From lift off", "Selected releases from the archive", "Every project is a marker", "Visit the album page"]) assert.doesNotMatch(page, new RegExp(removed));
   assert.doesNotMatch(page, /Hear the archive/);
 });
@@ -110,7 +102,6 @@ test("archive lists every released public entry and labels Growth as upcoming", 
   const page = await html("archive/index.html");
   for (const slug of publicSlugs.filter((slug) => slug !== "growth")) assert.match(page, new RegExp(`href=["']/${slug}`));
   assert.match(page, /<h3>Upcoming<\/h3>[\s\S]*?href=["']\/growth\/?["']/);
-  checkListeningLinks(page, "archive");
 });
 
 test("announces Growth and links to all ten approved songs in album order", async () => {
@@ -127,53 +118,47 @@ test("announces Growth and links to all ten approved songs in album order", asyn
   for (const page of [home, await html("lyrics/index.html")]) assert.match(page, /href="\/growth\/?#tracks"/);
 });
 
-test("Growth listening destinations are pending while its lyrics are public", async () => {
-  const page = await html("growth/index.html");
-  const pending = page.match(/<ul aria-labelledby="pending-title">([\s\S]*?)<\/ul>/)?.[1] ?? "";
-  assert.deepEqual(Array.from(pending.matchAll(/<li>([\s\S]*?)<\/li>/g), ([, item]) => visibleText(item).trim()), Object.keys(platforms));
-  assert.doesNotMatch(pending, /<(?:a|button)\b/);
-  assert.match(page, /Listening links coming soon/);
+test("Growth metadata stays upcoming without promising external releases", async () => {
   for (const route of ["growth", ...growthTracks.map((slug) => `growth/${slug}`)]) {
     const markup = await html(`${route}/index.html`);
-    assert.ok(!/href="https:\/\/(?:open\.spotify|music\.apple|music\.youtube|www\.youtube)\.com\//.test(markup), `${route} has a listening destination before release`);
+    assert.doesNotMatch(markup, /Listening links coming soon|id="pending-title"/i);
     assert.doesNotMatch(markup.split("</head>")[0], /released December 24, 2026|Coming 2026/i);
   }
 });
 
-test("publishes complete artist and release destinations without tracking parameters", async () => {
-  const home = await html("index.html");
-  for (const destination of ["open.spotify.com/artist/", "music.apple.com/us/artist/", "music.youtube.com/channel/"]) {
-    assert.ok(home.includes(`href="https://${destination}`), `Missing profile on ${destination}`);
+test("songbook and release pages lead directly to the available lyrics", async () => {
+  const songbook = await html("lyrics/index.html");
+  for (const route of ["fumble", "achievement", "lift-off/alone"]) {
+    assert.ok(songbook.includes(`href="/${route}/"`), `Missing songbook link to ${route}`);
   }
-  for (const slug of ["the-descent", "two-halves-and-two-paths", ...Object.keys(singleLyrics)]) {
-    const page = await html(`${slug}/index.html`);
-    checkListeningLinks(page, slug);
-    assert.doesNotMatch(page, /[?&]si=/);
-  }
-});
-
-test("platform links pair readable labels with local, decorative icons", async () => {
-  const icons = {
-    "open.spotify.com": "spotify", "music.apple.com": "applemusic", "music.youtube.com": "youtubemusic",
-    "soundcloud.com": "soundcloud", "www.youtube.com": "youtube",
-  };
-  const seen = new Set();
-  for (const route of ["index.html", "archive/index.html", "lyrics/index.html", "lift-off/index.html", "lift-off/alone/index.html", "two-halves-and-two-paths/index.html", "two-halves-and-two-paths/work/index.html"]) {
-    const page = await html(route);
-    for (const [link, host] of page.matchAll(/<a [^>]*href="https:\/\/([^/"]+)[^>]*>[\s\S]*?<\/a>/g)) {
-      const icon = icons[host];
-      if (!icon) continue;
-      seen.add(icon);
-      const image = link.match(/<img [^>]*>/)?.[0] ?? "";
-      assert.ok(image.includes(`src="/assets/platforms/${icon}.svg"`), `${route} needs the ${icon} icon`);
-      assert.match(image, /alt=""/);
-      assert.match(image, /width="\d+"/);
-      assert.match(image, /height="\d+"/);
-      assert.ok(visibleText(link).trim(), `${route} needs a visible ${icon} label`);
+  for (const [release, tracks] of Object.entries(lyricRoutes)) {
+    const page = await html(`${release}/index.html`);
+    for (const slug of Object.keys(tracks)) {
+      assert.ok(page.includes(`href="/${release}/${slug}/"`), `Missing lyric link to ${release}/${slug}`);
     }
   }
-  assert.deepEqual(seen, new Set(Object.values(icons)));
-  for (const icon of seen) await access(new URL(`assets/platforms/${icon}.svg`, root));
+  const liftOff = await html("lift-off/index.html");
+  assert.match(liftOff, /May \(Bonus Track\)/);
+  assert.doesNotMatch(liftOff, /href="\/lift-off\/may\/?"/);
+});
+
+test("YouTube videos keep their play buttons and labeled watch links with decorative icons", async () => {
+  const songs = [...Object.keys(archiveTrackDates).filter(route => !route.startsWith("lift-off/")), ...Object.keys(singleLyrics)];
+  assert.equal(songs.length, 20);
+  await access(new URL("assets/platforms/youtube.svg", root));
+  for (const route of songs) {
+    const page = await html(`${route}/index.html`);
+    assert.match(page, /Play .* by Pep/);
+    assert.doesNotMatch(page, /<iframe\b|youtube-nocookie\.com\/embed/);
+    const link = page.match(/<a [^>]*href="https:\/\/www\.youtube\.com\/watch\?v=[\w-]+"[^>]*>[\s\S]*?<\/a>/)?.[0];
+    assert.ok(link, `${route} is missing its regular YouTube video`);
+    assert.match(visibleText(link), /Open on YouTube/);
+    const image = link.match(/<img [^>]*>/)?.[0] ?? "";
+    assert.match(image, /src="\/assets\/platforms\/youtube\.svg"/);
+    assert.match(image, /alt=""/);
+    assert.match(image, /width="\d+"/);
+    assert.match(image, /height="\d+"/);
+  }
 });
 
 function visibleText(markup) {
@@ -249,19 +234,14 @@ test("public lyric data contains only the 43 approved files", async () => {
   assert.deepEqual(files.flat().sort(), [...Object.values(singleLyrics), ...Object.values(lyricRoutes).flatMap(Object.values)].sort());
 });
 
-test("preserves exact historical track dates and available song destinations", async () => {
+test("preserves exact historical track dates and does not invent Lift Off videos", async () => {
   assert.equal(Object.keys(archiveTrackDates).length, 29);
   for (const [route, releaseDate] of Object.entries(archiveTrackDates)) {
     const page = await html(`${route}/index.html`);
     const formattedDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${releaseDate}T00:00:00Z`));
     assert.match(page, new RegExp(formattedDate), `${route} is missing its exact release date`);
     if (route.startsWith("lift-off/")) {
-      assert.doesNotMatch(page, /Open on YouTube|Spotify|Apple Music|YouTube Music/);
-    } else {
-      checkListeningLinks(page, route);
-      assert.match(page, /Open on YouTube/);
-      assert.match(page, /Play .* by Pep/);
-      assert.doesNotMatch(page, /youtube-nocookie\.com\/embed/);
+      assert.doesNotMatch(page, /Open on YouTube/);
     }
   }
 });
@@ -280,30 +260,19 @@ test("uses exact public single descriptions without archive filler", async () =>
   }
 });
 
-test("only Lift Off keeps its SoundCloud album and 14 track links", async () => {
-  const profile = "https://soundcloud.com/pepmusicuniverse/";
-  const tracks = {
-    interstellar: "interstellar", "keep-your-head-up": "keep-your-head-up", unapproachable: "unapproachable",
-    "the-best": "the-best-feat-suicide-kent", "soothe-my-soul": "soothe-my-soul", dreams: "dreams-1",
-    "no-pressure": "no-pressure-1", "take-me-away": "take-me-away", "the-fool": "the-fool",
-    alone: "alone-prod-airavata", phenomenon: "phenomenon-1", me: "me-prod-airavata", circles: "circles-feat-suicide-kent",
-  };
-  const expected = {
-    "archive/index.html": [profile + "sets/lift-off"],
-    "lyrics/index.html": [profile + tracks.alone],
-    // May is a bonus track without a separate lyric page.
-    "lift-off/index.html": [profile + "sets/lift-off", profile + "may-bonus-track"],
-  };
-  for (const [slug, track] of Object.entries(tracks)) expected[`lift-off/${slug}/index.html`] = [profile + track];
-  const actual = {};
+test("streaming links, removed icons and Find Pep stay out of the entire export", async () => {
+  const removedHost = /(?:spotify\.com|spotify\.link|apple\.com\/(?:[a-z]{2}\/)?(?:album|artist|song)|music\.apple\.com|music\.youtube\.com|soundcloud\.com|snd\.sc)\b/i;
+  const removedIcon = /\/assets\/platforms\/(?:applemusic|spotify|youtubemusic|soundcloud)\.svg/i;
   for (const path of await readdir(root, { recursive: true })) {
-    if (!path.endsWith(".html")) continue;
-    const file = path.replaceAll("\\", "/");
-    const links = Array.from((await html(file)).matchAll(/<a\b[^>]*href="([^"]+)"/g), ([, href]) => href);
-    const soundCloud = links.filter((href) => /soundcloud\.com|snd\.sc\//i.test(href));
-    if (soundCloud.length) actual[file] = soundCloud;
+    if (!/\.(?:html|js|json|txt|xml|css)$/i.test(path)) continue;
+    const text = await html(path.replaceAll("\\", "/"));
+    assert.ok(!removedHost.test(text), `${path} includes a removed streaming destination`);
+    assert.ok(!removedIcon.test(text), `${path} references a removed service icon`);
+    assert.ok(!/\bfind(?:-|\s+)pep\b/i.test(text), `${path} includes retired Find Pep text, IDs or links`);
+    if (path.endsWith(".html")) {
+      assert.ok(!/Listening links coming soon|Listen to the album|class="listening-links\b/i.test(text), `${path} includes old listening controls`);
+    }
   }
-  assert.deepEqual(actual, expected);
 });
 
 test("publishes page-specific canonicals and keeps 404s out of search", async () => {

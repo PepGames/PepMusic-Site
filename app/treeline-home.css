@@ -72,14 +72,11 @@ body:has(.treeline-home dialog[open]) { overflow: hidden; }
 
 .treeline-home .listening {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: .25rem 1rem;
   min-height: 7.15rem;
   padding: 1rem var(--page-gutter);
 }
-.treeline-home .record { display: flex; align-items: center; gap: clamp(.75rem, 1.5vw, 1.6rem); min-height: 44px; }
+.treeline-home .record { display: flex; width: 100%; align-items: center; gap: clamp(.75rem, 1.5vw, 1.6rem); min-height: 44px; }
+.treeline-home .record-arrow { margin-left: auto; font-size: 1.5rem; }
 .treeline-home .record:hover { text-decoration: none; }
 .treeline-home .record img { width: 4.1rem; height: 4.1rem; object-fit: cover; }
 .treeline-home .record p, .treeline-home .notes > p { color: var(--muted); font-size: .84rem; }
@@ -139,16 +136,16 @@ body:has(.treeline-home dialog[open]) { overflow: hidden; }
   font-weight: 600;
 }
 
-.treeline-home .home-library, .treeline-home .home-profiles {
+.treeline-home .home-library {
   padding: clamp(1.7rem, 3.8vw, 4rem) var(--page-gutter);
   border-top: 1px solid var(--line);
 }
-.treeline-home :is(.home-library, .home-profiles) h2 {
+.treeline-home .home-library h2 {
   margin-bottom: 1rem;
   font: 400 clamp(1.8rem, 3vw, 3rem)/1.1 var(--serif);
   letter-spacing: -.05em;
 }
-.treeline-home :is(.home-library, .home-profiles) a {
+.treeline-home .home-library a {
   display: inline-flex;
   align-items: center;
   gap: .4rem;
@@ -159,8 +156,7 @@ body:has(.treeline-home dialog[open]) { overflow: hidden; }
   text-decoration: underline 1px var(--line);
   text-underline-offset: .25em;
 }
-.treeline-home :is(.home-library, .home-profiles) a:hover { text-decoration-color: currentColor; }
-.treeline-home .home-profiles nav a { margin-right: 0; }
+.treeline-home .home-library a:hover { text-decoration-color: currentColor; }
 .treeline-home .home-library h2 a { font-weight: inherit; }
 
 @media (min-width: 65rem) and (min-aspect-ratio: 7/5) {
@@ -186,7 +182,7 @@ body:has(.treeline-home dialog[open]) { overflow: hidden; }
   .treeline-home .album-title { font-size: clamp(2.5rem, 11.5vw, 4rem); }
   .treeline-home .listening { min-height: 6.45rem; }
   .treeline-home .record img { width: 3rem; height: 3rem; }
-  .treeline-home .record p, .treeline-home .listening-links a { font-size: .82rem; }
+  .treeline-home .record p { font-size: .82rem; }
   .treeline-home .sheet { display: block; padding: 3.8rem 1.5rem 1rem; }
   .treeline-home .jacket { float: right; width: 26%; max-width: 6.4rem; margin: 0 0 .6rem .8rem; }
   .treeline-home .notes h3 { clear: both; }

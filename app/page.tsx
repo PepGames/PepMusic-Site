@@ -2,15 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AlbumNotes } from "@/components/AlbumNotes";
 import { AlbumActions } from "@/components/player/Player";
-import { ListeningLinks } from "@/components/ListeningLinks";
-import { PlatformIcon } from "@/components/PlatformIcon";
-import { artistProfiles, growth, growthDate, publicCatalog, publicProjects } from "@/data/catalog";
+import { growth, growthDate, publicCatalog, publicProjects } from "@/data/catalog";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default function Home() {
-  const listenToGrowth = growth.status === "released" && growth.platforms.some(item => item.status === "live");
-  const featured = listenToGrowth ? growth : publicProjects.find(release => release.slug === "two-halves-and-two-paths")!;
+  const featured = publicProjects.find(release => release.slug === "two-halves-and-two-paths")!;
   const growthHref = "/" + growth.slug;
   const status = growth.status === "upcoming" ? `Coming ${growthDate}` : "New album";
   return (
@@ -41,20 +38,14 @@ export default function Home() {
       <section className="listening" aria-labelledby="listen-title">
         <Link className="record" href={"/" + featured.slug} aria-label={"Explore " + featured.title + " in the archive"}>
           <img src={featured.artwork} alt="" width={66} height={66} />
-          <div><p>{listenToGrowth ? "Listen now" : "Featured EP"}</p><h2 id="listen-title">{featured.title}</h2></div>
+          <div><p>Featured EP</p><h2 id="listen-title">{featured.title}</h2></div>
+          <span className="record-arrow" aria-hidden="true">→</span>
         </Link>
-        <ListeningLinks destinations={featured.platforms} title={featured.title} />
       </section>
       <section className="home-library" id="music" aria-labelledby="library-title">
         <h2 id="library-title"><Link href="/archive">Release archive</Link></h2>
         <nav aria-labelledby="library-title">{publicCatalog.map(release => (
           <Link href={"/" + release.slug} key={release.slug}>{release.title}</Link>
-        ))}</nav>
-      </section>
-      <section className="home-profiles" id="find-pep" aria-labelledby="find-pep-title">
-        <h2 id="find-pep-title">Find Pep</h2>
-        <nav aria-label="Artist profiles">{artistProfiles.filter(link => link.status === "live" && link.url).map(link => (
-          <a key={link.platform} href={link.url} target="_blank" rel="noopener noreferrer"><PlatformIcon platform={link.platform} />{link.platform}</a>
         ))}</nav>
       </section>
     </main>

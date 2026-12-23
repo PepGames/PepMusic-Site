@@ -157,15 +157,15 @@ export function PlayerProvider({ children, songs }: { children: ReactNode; songs
   </Context.Provider>;
 }
 
-export function AlbumActions({ release, fallback, home = false, ep = false }: {
-  release: string; fallback?: ReactNode; home?: boolean; ep?: boolean;
+export function AlbumActions({ release, home = false, ep = false }: {
+  release: string; home?: boolean; ep?: boolean;
 }) {
   const player = usePlayer();
-  if (!player) return fallback;
+  if (!player) return null;
   if (player.issue) return <p className="local-issue" role="status">{player.issue}</p>;
   const { library, start, toggle, playing } = player;
   const tracks = library[release];
-  if (!tracks?.length) return fallback;
+  if (!tracks?.length) return null;
   const current = player.current?.release === release;
   const shuffle = () => start(release, Math.floor(Math.random() * tracks.length), true);
   return <div className="album-actions">
