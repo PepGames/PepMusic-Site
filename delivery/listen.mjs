@@ -72,10 +72,13 @@ async function report(request, db, auth, session, now, visible) {
   // D1 rolls the whole batch back on a duplicate nonce, including concurrent retries.
   try {
     await db.batch([
-      db.prepare("DELETE FROM spent_receipts WHERE expires <= ?").bind(now),
       db.prepare("INSERT INTO spent_receipts (nonce, expires) VALUES (?, ?)").bind(nonce, issued + lifetime),
       db.prepare("INSERT INTO play_counts (track, day, plays) VALUES (?, ?, 1) " +
         "ON CONFLICT(track, day) DO UPDATE SET plays = plays + 1").bind(track, new Date(now).toISOString().slice(0, 10)),
+      // Keep the first listen after a quiet period from paying for an entire
+      // backlog of expired rows. A duplicate aborts before any cleanup.
+      db.prepare("DELETE FROM spent_receipts WHERE nonce IN " +
+        "(SELECT nonce FROM spent_receipts WHERE expires <= ? ORDER BY expires LIMIT 64)").bind(now),
     ]);
     return response(204);
   } catch (error) {
@@ -107,7 +110,8 @@ async function serve(request, env, site) {
   if (!valid && !catalog) return response(403);
 
   // The rate binding uses transient keys. Never put addresses into the plays DB.
-  const group = catalog ? "catalog:" + (headers.get("cf-connecting-ip") ?? "unknown") : "stream:" + session;
+  const source = headers.get("cf-connecting-ip") ?? "unknown";
+  const group = catalog ? "catalog:" + source : "stream:" + session;
   if (!(await env.LIMITER.limit({ key: group })).success) return response(429);
   const index = await packageIndex(env.AUDIO, revision);
   const visible = selectRecordings(index, env.PEPMUSIC_APPROVED, env.PEPMUSIC_PAUSED);
@@ -126,6 +130,9 @@ async function serve(request, env, site) {
   if (!match || !visible.has(match[1])) return response(404);
   if (match[2] !== "key" && match[2] !== "init" &&
       Number(match[2]) >= visible.get(match[1]).starts.length) return response(404);
+  // Starting a fresh session must not reset the source's key and play receipt
+  // budget. Keep the regular audio fragments on the per-session limit.
+  if (match[2] === "key" && !(await env.LIMITER.limit({ key: "key:" + source })).success) return response(429);
   const object = await env.AUDIO.get(revision + "/" + path);
   if (!object) return response(404);
   const extra = { "Content-Type": "application/octet-stream" };

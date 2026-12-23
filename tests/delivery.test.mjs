@@ -179,6 +179,31 @@ test("a receipt counts once after five seconds and another stream can count sepa
   assert.deepEqual(totals(), [{ track: "growth/light", day: "2026-12-24", plays: 2 }]);
 });
 
+test("receipt cleanup is bounded, oldest first, and never removes live replay protection", async t => {
+  let now = Date.UTC(2026, 11, 24);
+  t.mock.method(Date, "now", () => now);
+  const { db, session } = await setup(t);
+  const { get, play } = await session();
+  const issue = async () => (await get(light.slug + "/key")).headers.get("x-play-receipt");
+  const first = await issue();
+  const next = await issue();
+  now += 5000;
+  const add = db.prepare("INSERT INTO spent_receipts (nonce, expires) VALUES (?, ?)");
+  for (let i = 0; i <= 64; i++) add.run("old-" + i, now - i);
+  add.run("valid", now + 1);
+
+  const remaining = () => db.prepare("SELECT nonce FROM spent_receipts WHERE expires <= ?").all(now).map(r => r.nonce);
+  assert.equal((await play(first)).status, 204);
+  assert.deepEqual(remaining(), ["old-0"]);
+  assert.equal((await play(first)).status, 403);
+  assert.deepEqual(remaining(), ["old-0"]);
+  assert.equal((await play(next)).status, 204);
+  assert.deepEqual(remaining(), []);
+  assert.equal((await play(first)).status, 403);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM spent_receipts").get().n, 3);
+  assert.equal(db.prepare("SELECT SUM(plays) AS n FROM play_counts").get().n, 2);
+});
+
 test("an empty Worker POST stream counts while a nonempty report is rejected", async t => {
   let now = Date.UTC(2026, 11, 24);
   t.mock.method(Date, "now", () => now);
@@ -315,6 +340,28 @@ test("the rate limit can stop a request before storage access", async t => {
   assert.equal((await request("catalog.json")).status, 429);
   assert.equal((await get("growth/light/key")).status, 429);
   assert.equal(storage.mock.callCount(), 0);
+});
+
+test("key and receipt issuance share a source limit across sessions while active playback can continue", async t => {
+  const { env, session, request } = await setup(t);
+  const groups = new Set();
+  env.LIMITER.limit = async ({ key }) => {
+    if (!key.startsWith("key:")) return { success: true };
+    if (groups.has(key)) return { success: false };
+    groups.add(key);
+    return { success: true };
+  };
+  const first = await session();
+  const second = await session();
+  assert.equal((await first.get(light.slug + "/key")).status, 200);
+  const storage = t.mock.method(env.AUDIO, "get");
+  const denied = await second.get(other.slug + "/key");
+  assert.equal(denied.status, 429);
+  assert.equal(denied.headers.has("x-play-receipt"), false);
+  assert.equal(storage.mock.callCount(), 0);
+  assert.equal((await first.get(light.slug + "/0")).status, 200);
+  const separate = await request(other.slug + "/key", { Cookie: second.cookie, "CF-Connecting-IP": "192.0.2.2" });
+  assert.equal(separate.status, 200);
 });
 
 test("listening works without a counts binding and does not issue unused play receipts", async t => {

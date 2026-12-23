@@ -20,6 +20,8 @@ export function validEmail(email: string) {
 }
 
 export function validPage(value: string) {
+  // An object URL can inherit the site's origin without being a web page.
+  if (!/^https:\/\//i.test(value) || /[\s\\]/u.test(value)) return false;
   try {
     const url = new URL(value);
     return url.origin === "https://music.pepuniverse.com" && !url.username && !url.password;

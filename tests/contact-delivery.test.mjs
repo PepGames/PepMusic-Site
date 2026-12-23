@@ -56,7 +56,7 @@ test("the contact Worker checks only the token and sends plain text to just the 
   const { url, options } = checks[0];
   assert.equal(url, "https://challenges.cloudflare.com/turnstile/v0/siteverify");
   assert.equal(options.method, "POST");
-  assert.equal(options.redirect, "error");
+  assert.equal(options.redirect, "manual");
   assert.deepEqual(options.headers, { "Content-Type": "application/json" });
   assert.deepEqual(JSON.parse(options.body), { secret: env.TURNSTILE_SECRET, response: submission.token });
   assert.equal(mail.length, 2);
@@ -92,7 +92,7 @@ test("only same-origin JSON POST submissions on the enabled contact endpoint are
   }
   for (const method of ["GET", "OPTIONS"]) assert.equal(await send({ method }), 405);
   for (const headers of [
-    { Origin: "null" }, { Origin: "" }, { Origin: "https://pepuniverse.com" },
+    { Origin: "null" }, { Origin: "" }, { Origin: "https://pepuniverse.com" }, { Host: "example.org" },
     { "Sec-Fetch-Site": "same-site" }, { "Sec-Fetch-User": "?1" },
     { "Sec-Fetch-Mode": "navigate" }, { "Sec-Fetch-Dest": "document" },
   ]) assert.equal(await send({ headers }), 403);
@@ -166,6 +166,16 @@ test("only a successful Turnstile result for this hostname and action permits de
     assert.equal(await send(), 503);
     assert.deepEqual(mail, []);
   }
+});
+
+test("a redirect cannot receive the verification secret or approve a message", async () => {
+  const { send, checks, mail } = fixture(() => Response.json(verified, {
+    status: 307, headers: { Location: "https://example.org/" },
+  }));
+  assert.equal(await send(), 503);
+  assert.equal(checks.length, 1);
+  assert.equal(checks[0].options.redirect, "manual");
+  assert.deepEqual(mail, []);
 });
 
 test("missing or lost mail acknowledgements mark delivery unknown and never trigger an automatic retry", async () => {

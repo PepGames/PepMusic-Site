@@ -31,7 +31,10 @@ test("Other Material requires a PepMusic link, with no server lookup", () => {
   const other = { ...rights, song: "other" };
   const page = "https://music.pepuniverse.com/videos/";
   assert.ok(prepareMessage({ ...other, page }).text.includes(page));
-  for (const bad of ["", "test", "https://example.org/", "https://user@music.pepuniverse.com/", "http://music.pepuniverse.com"]) {
+  for (const bad of [
+    "", "test", "https://example.org/", "https://user@music.pepuniverse.com/", "http://music.pepuniverse.com",
+    "blob:https://music.pepuniverse.com/example", page + " https://example.org/", "https:music.pepuniverse.com",
+  ]) {
     assert.equal(prepareMessage({ ...other, page: bad }), null);
   }
   assert.equal(prepareMessage({ ...rights, page }), null);

@@ -22,6 +22,7 @@ function sameOriginRequest(headers) {
   const mode = headers.get("sec-fetch-mode");
   const dest = headers.get("sec-fetch-dest");
   return headers.get("origin") === origin && !headers.has("sec-fetch-user") &&
+    (!headers.has("host") || headers.get("host") === new URL(origin).host) &&
     (site === null || site === "same-origin") &&
     (mode === null || mode === "same-origin" || mode === "cors") &&
     (dest === null || dest === "empty");
@@ -63,12 +64,14 @@ async function verifyToken(verifyFetch, secret, token) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
+    // Workers supports manual redirects. Reject every redirect without
+    // forwarding the verification token or secret to another location.
     const response = await verifyFetch(siteverify, {
-      method: "POST", redirect: "error", signal: controller.signal,
+      method: "POST", redirect: "manual", signal: controller.signal,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ secret, response: token }),
     });
-    if (!response.ok) return 503;
+    if (!response.ok || response.redirected) return 503;
     const check = await response.json();
     if (check.success !== true) {
       const codes = check["error-codes"];
