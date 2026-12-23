@@ -5,6 +5,8 @@ import { createServer } from "node:http";
 import { extname, isAbsolute, join, relative, sep } from "node:path";
 import { growth } from "../data/catalog.ts";
 import { packGrowth } from "./pack-growth.mjs";
+import { openPlayCounts } from "./play-counts.mjs";
+import { playReceipts } from "./play-receipts.mjs";
 
 const root = realpathSync(join(import.meta.dirname, ".."));
 const port = Number(process.env.PORT ?? 4173);
@@ -97,7 +99,7 @@ function loadExport() {
   return pages;
 }
 
-function preview(pages, audio) {
+function preview(pages, audio, receipts) {
   return (req, res) => {
     const { host: authority, origin: source, cookie: cookies, "sec-fetch-site": site } = req.headers;
     res.setHeader("Cache-Control", "private, no-store");
@@ -117,6 +119,22 @@ function preview(pages, audio) {
       return res.writeHead(400).end();
     }
     const listen = path.startsWith("/__listen/");
+    if (path === "/__listen/play") {
+      if (req.method !== "POST") return res.writeHead(405, { Allow: "POST" }).end();
+      if (source !== endpoint.origin || navigation || !cookies?.split(/;\s*/).includes(cookie)) {
+        return res.writeHead(403).end();
+      }
+      if (req.headers["transfer-encoding"] || Number(req.headers["content-length"] ?? 0) !== 0) {
+        return res.writeHead(400).end();
+      }
+      if (!receipts) return res.writeHead(503).end();
+      try {
+        const counted = receipts.accept(req.headers["x-play-receipt"]);
+        return res.writeHead(counted ? 204 : 403).end();
+      } catch {
+        return res.writeHead(503).end();
+      }
+    }
     if (req.method !== "GET" && (listen || req.method !== "HEAD")) {
       return res.writeHead(405, { Allow: listen ? "GET" : "GET, HEAD" }).end();
     }
@@ -124,6 +142,9 @@ function preview(pages, audio) {
       if (navigation || !cookies?.split(/;\s*/).includes(cookie)) return res.writeHead(403).end();
       const bytes = audio.get(path);
       if (!bytes) return res.writeHead(404).end();
+      if (receipts && path.endsWith("/key")) {
+        res.setHeader("X-Play-Receipt", receipts.issue("growth/" + path.split("/")[2]));
+      }
       return res.writeHead(200, {
         "Content-Type": path.endsWith(".json") ? "application/json" : binary,
         "Content-Length": bytes.length,
@@ -142,7 +163,14 @@ function preview(pages, audio) {
 try {
   const pages = loadExport();
   const audio = await prepareAudio();
-  const server = createServer(preview(pages, audio));
+  let counts;
+  try {
+    counts = openPlayCounts();
+  } catch {
+    console.warn("Private preview counts unavailable. Check the local PepMusic data folder.");
+  }
+  const server = createServer(preview(pages, audio, counts && playReceipts(counts)));
+  server.on("close", () => counts?.close());
   server.on("error", (error) => {
     console.error("Cannot start loopback preview.", error.code);
     process.exitCode = 1;

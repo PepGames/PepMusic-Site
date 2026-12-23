@@ -10,6 +10,7 @@
     "build": "next build",
     "start": "npx serve out",
     "preview:growth": "npm run build && node --experimental-strip-types scripts/preview-growth.mjs",
+    "plays:local": "node --disable-warning=ExperimentalWarning scripts/play-counts.mjs",
     "test": "npm run build && node --experimental-strip-types --test tests/*.test.mjs",
     "lint": "eslint . --ignore-pattern out --ignore-pattern .next"
   },

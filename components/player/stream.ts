@@ -1,3 +1,5 @@
+import { watchPlayback } from "./play-count";
+
 export type Recording = {
   slug: string;
   seconds: number;
@@ -31,6 +33,17 @@ export function openStream(audio: HTMLAudioElement, track: Recording, fail: () =
   async function fetchBytes(part: string) {
     const response = await fetch("/__listen/" + track.slug + "/" + part, { cache: "no-store", signal });
     if (!response.ok) throw new Error("Playback unavailable");
+    const receipt = part === "key" && response.headers.get("X-Play-Receipt");
+    if (receipt && !signal.aborted) {
+      watchPlayback(audio, signal, () => {
+        // Let a qualified play finish reporting across track changes.
+        // Losing a count must never interrupt the music.
+        void fetch("/__listen/play", {
+          method: "POST", headers: { "X-Play-Receipt": receipt },
+          cache: "no-store", keepalive: true,
+        }).catch(() => {});
+      });
+    }
     return response.arrayBuffer();
   }
 

@@ -26,6 +26,14 @@ This is a local listening test. The session cookie and per-track keys are for th
 
 Check the complete order, including transitions into and out of HML and Luck. Test pause, seeking in both directions, queue selection, shuffle, repeat, and navigation from a song to the album and back. Real-device playback and public delivery are separate work.
 
+### Private preview play totals
+
+Run `npm run plays:local` in this checkout to see daily and all-time totals per song. It reads the local preview database even after the server stops. The database lives at `%LOCALAPPDATA%\PepMusic\preview-plays.sqlite`. Keep these test totals outside Git, the static export and any future public reporting system. There is no web page or HTTP read endpoint for counts.
+
+A stream counts once after five cumulative seconds of actual playback. Pausing, buffering, seeking and opening lyrics keep the same play. Skipped time earns no credit. Starting another stream resets the clock, including repeat, replay after the end, and switching tracks and returning. The counter does not identify individual listeners.
+
+The preview issues a random one-use code with the audio key. The server accepts that code from the local player after at least five seconds. It discards the code after use and caps pending codes at 512 with a six-hour lifetime. The database stores only the song identifier (such as `growth/light`), UTC day and play count. Failed reports, very long pauses and closing the page near the cutoff may miss a play. Playback takes priority. These counts are estimates for local listening tests.
+
 ## Growth launch
 
 The album is due December 24, 2026. The static site does not change on a timer.

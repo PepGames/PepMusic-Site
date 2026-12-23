@@ -70,7 +70,6 @@ export function PlayerProvider({ children, songs, cover }: { children: ReactNode
 
   function resume() {
     const element = audio.current!;
-    if (element.ended) element.currentTime = 0;
     setPlaying(true);
     element.play().catch(reason => {
       if (reason.name !== "AbortError") failed();
@@ -90,7 +89,7 @@ export function PlayerProvider({ children, songs, cover }: { children: ReactNode
 
   function toggle() {
     if (!queue) return;
-    if (error) play(queue);
+    if (error || audio.current?.ended) play(queue);
     else if (playing) pause();
     else resume();
   }

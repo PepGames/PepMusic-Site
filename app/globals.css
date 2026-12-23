@@ -156,6 +156,7 @@ a:hover, button:hover { text-decoration: underline; text-underline-offset: .22em
   font: 400 clamp(1.4rem, 2.5vw, 2rem)/1.22 var(--serif);
   letter-spacing: -.035em;
 }
+.legal-page p + p { margin-top: 1rem; }
 .legal-updated, .legal-page .eyebrow, .not-found .eyebrow { font-size: .88rem; color: var(--muted); }
 .legal-page a, .not-found a { text-decoration: underline; text-underline-offset: .22em; }
 .not-found .button { display: inline-flex; align-items: center; min-height: 44px; margin-top: 1rem; font-weight: 600; }
