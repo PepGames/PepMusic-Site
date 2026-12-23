@@ -1,10 +1,9 @@
 // Local playback preview only. Reload the server after rebuilding the static export.
 import { randomBytes, createCipheriv } from "node:crypto";
-import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
-import { extname, isAbsolute, join, relative, sep } from "node:path";
-import { growth } from "../data/catalog.ts";
-import { packGrowth } from "./pack-growth.mjs";
+import { extname, join } from "node:path";
+import { packCatalog } from "./pack-growth.mjs";
 import { openPlayCounts } from "./play-counts.mjs";
 import { playReceipts } from "./play-receipts.mjs";
 
@@ -16,27 +15,12 @@ const endpoint = new URL(`http://${host}:${port}`);
 const cookie = `pepPreview${port}=${randomBytes(32).toString("base64url")}`;
 const binary = "application/octet-stream";
 
-function privateFile(path, extension) {
-  const local = (p) => typeof p === "string" && isAbsolute(p) && !/^[\\/]{2}/.test(p);
-  if (!local(path)) throw new Error("Expected an absolute local path.");
-  const file = realpathSync(path);
-  const fromRoot = relative(root, file);
-  if (!local(file) || (!isAbsolute(fromRoot) && !fromRoot.startsWith(".." + sep)) ||
-      extname(file).toLowerCase() !== extension || !statSync(file).isFile()) {
-    throw new Error("Expected a private file outside the repository.");
-  }
-  return file;
-}
-
-function readSources() {
-  const localConfig = process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "PepMusic", "growth-sources.json");
-  const manifest = privateFile(process.env.PEPMUSIC_SOURCES || localConfig, ".json");
-  const entries = JSON.parse(readFileSync(manifest, "utf8").replace(/^\uFEFF/, ""));
-  if (!Array.isArray(entries) || entries.length !== 10 || entries.length !== growth.tracks.length) throw new Error("Invalid track count.");
-  return entries.map(({ slug, path }, index) => {
-    if (slug !== growth.tracks[index].slug) throw new Error("Invalid track order.");
-    return { slug, path: privateFile(path, ".wav") };
-  });
+function sourceMap() {
+  if (process.env.PEPMUSIC_SOURCES) return process.env.PEPMUSIC_SOURCES;
+  if (!process.env.LOCALAPPDATA) throw new Error("No local configuration");
+  const dir = join(process.env.LOCALAPPDATA, "PepMusic");
+  const catalog = join(dir, "catalog-sources.json");
+  return existsSync(catalog) ? catalog : join(dir, "growth-sources.json");
 }
 
 // WebCrypto expects the tag after the ciphertext. Each fragment has its own IV.
@@ -49,7 +33,7 @@ function encrypt(key, bytes) {
 async function prepareAudio() {
   const audio = new Map();
   const tracks = [];
-  for (const { slug, seconds, rate, bits, starts, init, chunks } of await packGrowth(readSources())) {
+  for await (const { slug, seconds, rate, bits, starts, init, chunks } of packCatalog(sourceMap())) {
     const path = `/__listen/${slug}/`;
     const key = randomBytes(32);
     audio.set(path + "key", key);
@@ -57,8 +41,8 @@ async function prepareAudio() {
     chunks.forEach((bytes, i) => audio.set(path + i, encrypt(key, bytes)));
     tracks.push({ slug, seconds, rate, bits, starts });
   }
-  audio.set("/__listen/growth.json", Buffer.from(JSON.stringify({ tracks })));
-  return audio;
+  audio.set("/__listen/catalog.json", Buffer.from(JSON.stringify({ tracks })));
+  return { audio, count: tracks.length };
 }
 
 const types = new Map(Object.entries({
@@ -143,7 +127,7 @@ function preview(pages, audio, receipts) {
       const bytes = audio.get(path);
       if (!bytes) return res.writeHead(404).end();
       if (receipts && path.endsWith("/key")) {
-        res.setHeader("X-Play-Receipt", receipts.issue("growth/" + path.split("/")[2]));
+        res.setHeader("X-Play-Receipt", receipts.issue(path.slice("/__listen/".length, -"/key".length)));
       }
       return res.writeHead(200, {
         "Content-Type": path.endsWith(".json") ? "application/json" : binary,
@@ -162,7 +146,7 @@ function preview(pages, audio, receipts) {
 
 try {
   const pages = loadExport();
-  const audio = await prepareAudio();
+  const { audio, count } = await prepareAudio();
   let counts;
   try {
     counts = openPlayCounts();
@@ -175,8 +159,10 @@ try {
     console.error("Cannot start loopback preview.", error.code);
     process.exitCode = 1;
   });
-  server.listen(port, host, () => console.log(`Growth preview ready at ${endpoint.origin}/growth/`));
-} catch {
-  console.error("Check PORT, the out/ build, PEPMUSIC_SOURCES and the local WAV files in catalog order.");
+  server.listen(port, host, () => console.log(`Catalog preview ready at ${endpoint.origin}/archive/ (${count} tracks verified lossless)`));
+} catch (error) {
+  const failed = /^Packaging ([a-z0-9-]+\/[a-z0-9-]+) failed:/.exec(error.message);
+  if (failed) console.error(`Lossless packaging failed for ${failed[1]}.`);
+  console.error("Check PORT, the out/ build, FFmpeg, the local track map and the WAV or AIFF files.");
   process.exitCode = 1;
 }

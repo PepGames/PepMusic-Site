@@ -34,7 +34,7 @@ export default function TreelineLyrics({ release, track }: ReaderProps) {
             <h1 id="track-title">{song.title}</h1>
             {track?.featuredArtists?.length ? <p className="tl-featuring">Featuring {track.featuredArtists.join(", ")}</p> : null}
             {upcoming && date && <p className="tl-featuring">Coming <time dateTime={song.releaseDate}>{date}</time></p>}
-            {release.slug === "growth" && <PlayTrack slug={song.slug} reader />}
+            <PlayTrack release={release.slug} slug={song.slug} reader />
             {showAlbumLinks ? (
               <>
                 <p className="tl-featuring">Listen to the album</p>

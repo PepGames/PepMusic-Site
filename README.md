@@ -14,17 +14,19 @@ SoundCloud is a listening destination only for *Lift Off* and its tracks. Histor
 
 Production deployment, DNS, and the PepUniverse Cloudflare Worker are intentionally managed separately.
 
-## Private Growth player
+## Private catalog player
 
-Run `npm run preview:growth` from this checkout, then open [Growth on this computer](http://127.0.0.1:4173/growth/) in desktop Chrome. Keep the terminal open. Ctrl+C stops the preview. A restart reloads both the static export and the audio. The normal static build works without the preview tools or recordings.
+Run `npm run preview:catalog` from this checkout, then open the [archive on this computer](http://127.0.0.1:4173/archive/) in desktop Chrome after the verification message. The old `npm run preview:growth` command works too. Keep the terminal open. Ctrl+C stops the preview. A restart reloads the static export and verifies the audio. The normal static build works without the preview tools or recordings.
 
-The preview needs Node 22.13+, FFmpeg and ffprobe on PATH. The private track map defaults to `%LOCALAPPDATA%\PepMusic\growth-sources.json` on Windows. To use another location, set `PEPMUSIC_SOURCES` to its absolute path. The file is a JSON array with one object per song in catalog order. Each object has the public `slug` and an absolute local WAV `path`. Keep both the map and recordings outside the checkout. The server listens on IPv4 loopback only. Use the numeric address above.
+The preview needs Node 22.13+, FFmpeg and ffprobe on PATH. The private map defaults to `%LOCALAPPDATA%\PepMusic\catalog-sources.json` on Windows. To use another location, set `PEPMUSIC_SOURCES` to its absolute path. Keep both the map and recordings outside the checkout. The server listens on IPv4 loopback only. Use the numeric address above.
+
+The map is a JSON array with one object per available recording. Each object pairs a `slug` such as `growth/light` or `mistakes/mistakes` with a `path` to an absolute local WAV or AIFF file. For singles, use the release slug on both sides of the slash. If the catalog map is absent, the original ten-song `growth-sources.json` map still works. The public catalog determines track order and lyrics links. Missing recordings retain their existing pages without playback controls.
 
 The server packages each master into lossless FLAC fragments in memory. It compares decoded PCM checksums, channel count, sample count, bit depth and sample rate with the source before serving. No gain, normalization, limiting or resampling is applied. The browser and audio device control final output. Encrypted fragments play through Media Source Extensions. Browsers without support retain the lyrics and show a compatibility message. No lossy fallback is used.
 
 This is a local listening test. The session cookie and per-track keys are for the lifetime of the local server. Any local visitor can request a session. Keep this server off the public network. The player avoids a direct file URL, but a listener's browser has everything needed for playback.
 
-Check the complete order, including transitions into and out of HML and Luck. Test pause, seeking in both directions, queue selection, shuffle, repeat, and navigation from a song to the album and back. Real-device playback and public delivery are separate work.
+Each release has its own queue. Opening lyrics or browsing the archive keeps playback going. Starting a different release switches the queue and cover. Run `npm run test:lossless` for an independent PCM comparison using generated WAV and AIFF fixtures, including 88.2 kHz stereo and embedded artwork. Test pause, seeking in both directions, queue selection, shuffle, repeat, and navigation from a song to the album and back. Real-device playback and public delivery are separate work.
 
 ### Private preview play totals
 

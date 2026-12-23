@@ -6,14 +6,13 @@ import { Icon } from "./Icons";
 import { PlayerBar } from "./PlayerBar";
 import { makeQueue, advance, type Queue } from "./queue";
 import { type Recording, clock, openStream, supportsLossless } from "./stream";
+import { buildLibrary, type Library, type Song, type Track } from "./library";
 
-type Song = { slug: string; title: string; guest?: string };
-export type Track = Song & Recording;
 type Player = {
-  tracks: Track[];
+  library: Library;
   current?: Track;
   playing: boolean;
-  start: (index: number, shuffle?: boolean) => void;
+  start: (release: string, index: number, shuffle?: boolean) => void;
   toggle: () => void;
   pause: () => void;
   issue?: string;
@@ -22,10 +21,12 @@ type Player = {
 const Context = createContext<Player | null>(null);
 export const usePlayer = () => useContext(Context);
 
-export function PlayerProvider({ children, songs, cover }: { children: ReactNode; songs: Song[]; cover: string }) {
+export function PlayerProvider({ children, songs }: { children: ReactNode; songs: Song[] }) {
   const audio = useRef<HTMLAudioElement>(null);
   const dispose = useRef<(() => void) | null>(null);
-  const [tracks, setTracks] = useState<Track[]>([]);
+  const [library, setLibrary] = useState<Library>({});
+  const [release, setRelease] = useState("");
+  const tracks = library[release] ?? [];
   const [issue, setIssue] = useState<string>();
   const [queue, setQueue] = useState<Queue | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -38,16 +39,16 @@ export function PlayerProvider({ children, songs, cover }: { children: ReactNode
     if (location.hostname !== "127.0.0.1") return;
     const controller = new AbortController();
     async function discover() {
-      const response = await fetch("/__listen/growth.json", { signal: controller.signal, cache: "no-store" });
+      const response = await fetch("/__listen/catalog.json", { signal: controller.signal, cache: "no-store" });
       if (response.status === 404) return;
       if (!response.ok) throw new Error();
       const { tracks: versions }: { tracks: Recording[] } = await response.json();
-      if (versions.length !== songs.length || versions.some((track, i) => track.slug !== songs[i]?.slug)) throw new Error();
+      const available = buildLibrary(songs, versions);
       if (!supportsLossless()) {
         setIssue("This browser can’t play the lossless preview. Open this page in desktop Chrome.");
         return;
       }
-      setTracks(songs.map((song, i) => ({ ...song, ...versions[i] })));
+      setLibrary(available);
     }
     discover().catch(() => {
       if (!controller.signal.aborted) setIssue("Couldn’t load the local recordings. Refresh to reconnect.");
@@ -76,10 +77,11 @@ export function PlayerProvider({ children, songs, cover }: { children: ReactNode
     });
   }
 
-  function play(next: Queue) {
+  function play(next: Queue, album = release) {
     const element = audio.current!;
-    const track = tracks[next.order[next.position]];
+    const track = library[album][next.order[next.position]];
     dispose.current?.();
+    setRelease(album);
     setQueue(next);
     setError(false);
     setLoading(true);
@@ -94,8 +96,8 @@ export function PlayerProvider({ children, songs, cover }: { children: ReactNode
     else resume();
   }
 
-  function start(first: number, shuffle = false) {
-    play(makeQueue(tracks.length, first, shuffle));
+  function start(album: string, first: number, shuffle = false) {
+    play(makeQueue(library[album].length, first, shuffle), album);
   }
 
   function step(direction: 1 | -1, automatic = false) {
@@ -109,10 +111,10 @@ export function PlayerProvider({ children, songs, cover }: { children: ReactNode
     if (!current || !("mediaSession" in navigator)) return;
     const session = navigator.mediaSession;
     session.metadata = new MediaMetadata({
-      title: current.title, artist: "Pep", album: "Growth", artwork: [{ src: cover }],
+      title: current.title, artist: "Pep", album: current.releaseTitle, artwork: [{ src: current.cover }],
     });
     return () => { session.metadata = null; };
-  }, [cover, current]);
+  }, [current]);
 
   useEffect(() => {
     if (!current || !("mediaSession" in navigator)) return;
@@ -136,10 +138,11 @@ export function PlayerProvider({ children, songs, cover }: { children: ReactNode
     };
   });
 
-  const player = tracks.length || issue ? { tracks, current, playing, start, toggle, pause, issue } : null;
+  const available = Object.keys(library).length > 0;
+  const player = available || issue ? { library, current, playing, start, toggle, pause, issue } : null;
   return <Context.Provider value={player}>
     {children}
-    {!!tracks.length && <audio ref={audio} preload="none"
+    {available && <audio ref={audio} preload="none"
       onEnded={() => step(1, true)}
       onWaiting={() => setLoading(true)}
       onPlaying={() => setLoading(false)}
@@ -147,49 +150,58 @@ export function PlayerProvider({ children, songs, cover }: { children: ReactNode
       onPlay={() => setPlaying(true)}
     />}
     {queue && current && <PlayerBar
-      {...{ audio, tracks, current, cover, queue, setQueue, playing, loading, error, play, step, toggle }}
+      {...{ audio, tracks, current, queue, setQueue, playing, loading, error, play, step, toggle }}
       seek={time => { audio.current!.currentTime = time; }}
       setLevel={level => { audio.current!.volume = level; }}
     />}
   </Context.Provider>;
 }
 
-export function AlbumActions({ fallback, home = false }: { fallback?: ReactNode; home?: boolean }) {
+export function AlbumActions({ release, fallback, home = false, ep = false }: {
+  release: string; fallback?: ReactNode; home?: boolean; ep?: boolean;
+}) {
   const player = usePlayer();
   if (!player) return fallback;
   if (player.issue) return <p className="local-issue" role="status">{player.issue}</p>;
-  const { tracks, start, toggle, playing, current } = player;
-  const shuffle = () => start(Math.floor(Math.random() * tracks.length), true);
+  const { library, start, toggle, playing } = player;
+  const tracks = library[release];
+  if (!tracks?.length) return fallback;
+  const current = player.current?.release === release;
+  const shuffle = () => start(release, Math.floor(Math.random() * tracks.length), true);
   return <div className="album-actions">
-    <button type="button" className="listen-primary" onClick={() => current ? toggle() : start(0)}>
-      <Icon name={playing ? "pause" : "play"} />
-      {current ? (playing ? "Pause" : "Resume") : "Play album"}
+    <button type="button" className="listen-primary" onClick={() => current ? toggle() : start(release, 0)}>
+      <Icon name={current && playing ? "pause" : "play"} />
+      {current ? (playing ? "Pause" : "Resume") : ep ? "Play EP" : "Play album"}
     </button>
     <button type="button" className="listen-shuffle" onClick={shuffle}><Icon name="shuffle" /> Shuffle</button>
     {!home && <p>{tracks.length} songs · {clock(tracks.reduce((sum, song) => sum + song.seconds, 0))} · Lossless</p>}
   </div>;
 }
 
-export function PlayTrack({ slug, reader = false, children }: { slug: string; reader?: boolean; children?: ReactNode }) {
+export function PlayTrack({ release, slug, reader = false, children }: {
+  release: string; slug: string; reader?: boolean; children?: ReactNode;
+}) {
   const player = usePlayer();
-  const index = player?.tracks.findIndex(track => track.slug === slug) ?? -1;
-  if (!player || index < 0) return reader && player?.issue ? <p className="local-issue">{player.issue}</p> : children;
-  const track = player.tracks[index];
-  const selected = player.current?.slug === slug;
+  const tracks = player?.library[release];
+  const index = tracks?.findIndex(track => track.slug === release + "/" + slug) ?? -1;
+  if (!player || !tracks || index < 0) return reader && player?.issue ? <p className="local-issue">{player.issue}</p> : children;
+  const track = tracks[index];
+  const selected = player.current?.slug === track.slug;
   const active = selected && player.playing;
   const action = active ? "Pause" : "Play";
   const button = <button type="button" className={reader ? "listen-primary" : "listen-track"}
-    aria-label={action + " " + track.title} onClick={() => selected ? player.toggle() : player.start(index)}>
+    aria-label={action + " " + track.title} onClick={() => selected ? player.toggle() : player.start(release, index)}>
     <Icon name={active ? "pause" : "play"} />
     {reader && action}
   </button>;
   if (reader) return <div className="reader-play">{button}<span>{clock(track.seconds)} · Lossless</span></div>;
+  const title = <>{track.title}{track.guest && <small>Featuring {track.guest}</small>}</>;
   return <>
     <div className="track-play" data-selected={selected}>
       {button}
-      <Link href={"/growth/" + slug + "/"}>{track.title}{track.guest && <small>Featuring {track.guest}</small>}</Link>
+      {track.lyrics ? <Link href={track.lyrics}>{title}</Link> : <span>{title}</span>}
     </div>
     <span className="track-length">{clock(track.seconds)}</span>
-    <Link className="tl-track-action" href={"/growth/" + slug + "/"} aria-label={track.title + " lyrics"}>Lyrics</Link>
+    {track.lyrics && <Link className="tl-track-action" href={track.lyrics} aria-label={track.title + " lyrics"}>Lyrics</Link>}
   </>;
 }

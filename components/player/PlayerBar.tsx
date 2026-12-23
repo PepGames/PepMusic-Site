@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { Icon } from "./Icons";
-import type { Track } from "./Player";
+import type { Track } from "./library";
 import { clock } from "./stream";
 import { setShuffle, type Queue } from "./queue";
 
@@ -13,7 +13,6 @@ type BarProps = {
   playing: boolean;
   loading: boolean;
   error: boolean;
-  cover: string;
   toggle: () => void;
   step: (direction: 1 | -1) => void;
   play: (queue: Queue) => void;
@@ -47,14 +46,14 @@ function Timeline({ audio, current, seek }: Pick<BarProps, "audio" | "current" |
   </div>;
 }
 
-export function PlayerBar({ audio, queue, tracks, current, playing, loading, error, cover, toggle, step, play, setQueue, seek, setLevel }: BarProps) {
+export function PlayerBar({ audio, queue, tracks, current, playing, loading, error, toggle, step, play, setQueue, seek, setLevel }: BarProps) {
   const [compact, setCompact] = useState(false);
   const [volume, setVolume] = useState(1);
   const previousVolume = useRef(1);
   const dialog = useRef<HTMLDialogElement>(null);
   const bar = useRef<HTMLElement>(null);
   const { shuffle, repeat, position, order } = queue;
-  const lyrics = "/growth/" + current.slug + "/";
+  const release = "/" + current.release + "/";
   const status = error ? "Couldn’t play. Retry" : loading && playing ? "Loading…" :
     "Lossless · " + current.bits + "-bit / " + current.rate / 1000 + " kHz";
   useEffect(() => {
@@ -74,11 +73,11 @@ export function PlayerBar({ audio, queue, tracks, current, playing, loading, err
 
   return <section className="player" aria-label="Music player" ref={bar} data-compact={compact}>
     <div className="player-song">
-      <Link href="/growth/" aria-label="Growth track list">
-        <img src={cover} width="60" height="60" alt="" />
+      <Link href={release} aria-label={current.releaseTitle + (current.single ? " single" : " track list")}>
+        <img src={current.cover} width="60" height="60" alt="" />
       </Link>
       <div aria-live="polite">
-        <Link className="player-title" href={lyrics}>{current.title}</Link>
+        <Link className="player-title" href={current.lyrics ?? release + "#tracks"}>{current.title}</Link>
         {error ? <button type="button" onClick={toggle} className="retry">{status}</button> : <small>{status}</small>}
       </div>
     </div>
@@ -106,7 +105,7 @@ export function PlayerBar({ audio, queue, tracks, current, playing, loading, err
         onChange={event => changeVolume(event.currentTarget.valueAsNumber)} />
     </div>
     <div className="player-actions">
-      <Link href={lyrics} className="player-lyrics">Lyrics</Link>
+      {current.lyrics && <Link href={current.lyrics} className="player-lyrics">Lyrics</Link>}
       <button type="button" aria-label="Open queue" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}><Icon name="queue" /></button>
       <button type="button" aria-label={compact ? "Expand player" : "Collapse player"} aria-expanded={!compact}
         onClick={() => setCompact(!compact)}><Icon name={compact ? "up" : "down"} /></button>
@@ -116,7 +115,7 @@ export function PlayerBar({ audio, queue, tracks, current, playing, loading, err
       <div>
         <header>
           <h2 id="queue-title">Queue</h2>
-          <span>Growth · {position + 1} of {order.length}</span>
+          <span>{current.releaseTitle} · {position + 1} of {order.length}</span>
           <button type="button" aria-label="Close queue" onClick={() => dialog.current?.close()}><Icon name="close" /></button>
         </header>
         <ol>{order.map((index, i) => {

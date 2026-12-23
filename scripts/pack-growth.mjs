@@ -1,12 +1,58 @@
 import { execFile } from "node:child_process";
-import { isAbsolute } from "node:path";
+import { readFileSync, realpathSync, statSync } from "node:fs";
+import { extname, isAbsolute, join, relative, sep } from "node:path";
+import { growth, publicCatalog } from "../data/catalog.ts";
+
+const root = realpathSync(join(import.meta.dirname, ".."));
+const formats = new Map([[".wav", "wav"], [".aif", "aiff"], [".aiff", "aiff"]]);
+const catalog = publicCatalog.flatMap(release =>
+  (release.tracks ?? [release]).map(track => release.slug + "/" + track.slug));
+
+function privateFile(path) {
+  const local = p => typeof p === "string" && isAbsolute(p) && !/^[\\/]{2}/.test(p);
+  if (!local(path)) throw new Error("Expected an absolute local path");
+  const file = realpathSync(path);
+  const fromRoot = relative(root, file);
+  if (!local(file) || (!isAbsolute(fromRoot) && !fromRoot.startsWith(".." + sep)) || !statSync(file).isFile()) {
+    throw new Error("Expected a private file outside the repository");
+  }
+  return file;
+}
+
+// A private map selects available recordings. The public catalog controls
+// their identifiers and order, even if the map is partial or out of order.
+export function readSources(path) {
+  const manifest = privateFile(path);
+  if (extname(manifest).toLowerCase() !== ".json") throw new Error("Expected a JSON track map");
+  const entries = JSON.parse(readFileSync(manifest, "utf8").replace(/^\uFEFF/, ""));
+  if (!Array.isArray(entries) || !entries.length || entries.length > catalog.length) {
+    throw new Error("Invalid track count");
+  }
+  const legacy = typeof entries[0]?.slug === "string" && !entries[0].slug.includes("/");
+  if (legacy && (entries.length !== growth.tracks.length ||
+      entries.some((entry, i) => entry?.slug !== growth.tracks[i].slug))) {
+    throw new Error("Expected the complete original Growth map in track order");
+  }
+  const selected = new Map();
+  const files = new Set();
+  for (const entry of entries) {
+    const slug = legacy ? "growth/" + entry.slug : entry?.slug;
+    if (!catalog.includes(slug) || selected.has(slug)) throw new Error("Invalid or duplicate recording");
+    const file = privateFile(entry.path);
+    const format = formats.get(extname(file).toLowerCase());
+    if (!format || files.has(file)) throw new Error("Unsupported or duplicate master");
+    files.add(file);
+    selected.set(slug, { slug, path: file, format });
+  }
+  return catalog.filter(slug => selected.has(slug)).map(slug => selected.get(slug));
+}
 
 // Keep the media in memory. Do not include tool diagnostics or private file
 // paths in errors that the caller might display or log.
 function run(tool, args, input) {
   return new Promise((resolve, reject) => {
     const failed = () => reject(new Error(`${tool} failed during lossless packaging`));
-    const child = execFile(tool, ["-v", "error", ...args], {
+    const child = execFile(tool, ["-v", "error", "-protocol_whitelist", "file,pipe", ...args], {
       encoding: "buffer", windowsHide: true, maxBuffer: 128 * 1024 * 1024,
     }, (error, output, stderr) => {
       if (error || stderr.length || !output.length) failed();
@@ -17,11 +63,12 @@ function run(tool, args, input) {
   });
 }
 
-async function probe(file, input) {
+async function probe(file, format, input) {
   const result = await run("ffprobe", [
-    "-count_packets", "-show_entries",
+    // Ignore embedded artwork while requiring exactly one audio stream.
+    "-select_streams", "a", "-count_packets", "-show_entries",
     "stream=codec_name,sample_rate,channels,bits_per_sample,bits_per_raw_sample,time_base,duration_ts",
-    "-of", "json", "-i", file,
+    "-of", "json", "-f", format, "-i", file,
   ], input);
   const { streams } = JSON.parse(result.toString());
   if (streams.length !== 1) throw new Error("Expected one audio stream");
@@ -36,9 +83,9 @@ async function probe(file, input) {
   return { codec: stream.codec_name, rate, bits, samples };
 }
 
-async function pcmHash(file, codec, input) {
+async function pcmHash(file, format, codec, input) {
   const output = await run("ffmpeg", [
-    "-nostdin", "-xerror", "-i", file, "-map", "0:a:0",
+    "-nostdin", "-xerror", "-f", format, "-i", file, "-map", "0:a:0",
     "-c:a", codec, "-f", "hash", "-hash", "sha256", "pipe:1",
   ], input);
   const hash = output.toString().trim();
@@ -88,22 +135,22 @@ function splitFragments(data, rate, samples) {
   return { init, chunks, starts };
 }
 
-async function packTrack({ slug, path }) {
-  const { codec, rate, bits, samples } = await probe(path);
-  if (codec !== `pcm_s${bits}le`) throw new Error("Expected integer PCM WAV input");
+async function packTrack({ slug, path, format }) {
+  const { codec, rate, bits, samples } = await probe(path, format);
+  if (codec !== `pcm_s${bits}le` && codec !== `pcm_s${bits}be`) throw new Error("Expected integer PCM input");
   const [data, original] = await Promise.all([
     run("ffmpeg", [
-      "-nostdin", "-xerror", "-f", "wav", "-i", path, "-map", "0:a:0",
+      "-nostdin", "-xerror", "-f", format, "-i", path, "-map", "0:a:0",
       "-map_metadata", "-1", "-map_metadata:s:a", "-1", "-map_chapters", "-1",
       "-c:a", "flac", "-strict", "experimental", "-fflags", "+bitexact",
       "-movflags", "+empty_moov+default_base_moof+skip_trailer",
       "-frag_duration", "6000000", "-f", "mp4", "pipe:1",
     ]),
-    pcmHash(path, codec),
+    pcmHash(path, format, codec),
   ]);
   const [packed, decoded] = await Promise.all([
-    probe("pipe:0", data),
-    pcmHash("pipe:0", codec, data),
+    probe("pipe:0", "mov", data),
+    pcmHash("pipe:0", "mov", codec, data),
   ]);
   if (packed.codec !== "flac" || packed.rate !== rate || packed.bits !== bits ||
       packed.samples !== samples || decoded !== original) {
@@ -112,20 +159,14 @@ async function packTrack({ slug, path }) {
   return { slug, seconds: samples / rate, rate, bits, ...splitFragments(data, rate, samples) };
 }
 
-export async function packGrowth(sources) {
-  if (!Array.isArray(sources) || sources.length !== 10 ||
-      sources.some(s => typeof s?.slug !== "string" || !/^[a-z0-9-]+$/.test(s.slug) ||
-        typeof s.path !== "string" || !isAbsolute(s.path)) ||
-      new Set(sources.map(s => s.slug)).size !== sources.length) {
-    throw new Error("Expected ten uniquely identified tracks with absolute paths");
-  }
-  const tracks = [];
-  for (const source of sources) {
+// Give the server one verified track at a time so only the encrypted
+// fragments of previous songs remain resident.
+export async function* packCatalog(manifest) {
+  for (const source of readSources(manifest)) {
     try {
-      tracks.push(await packTrack(source));
+      yield await packTrack(source);
     } catch (error) {
       throw new Error(`Packaging ${source.slug} failed: ${error.message}`);
     }
   }
-  return tracks;
 }

@@ -30,7 +30,8 @@ export default function TreelineRelease({ release }: { release: CatalogItem }) {
           <p className="tl-record-meta">{release.status === "upcoming" ? `Upcoming ${format.toLowerCase()}` : format} · {date}</p>
           <h1>{release.title}</h1>
           <img className="tl-record-cover" src={release.artwork} alt={release.artworkAlt} width="520" height="520" />
-          {release.slug === "growth" ? <AlbumActions fallback={destinations} /> : destinations}
+          <AlbumActions release={release.slug} ep={release.kind === "ep"} fallback={pending.length ? destinations : null} />
+          {!pending.length && destinations}
         </header>
 
         <section className="tl-tracks" id="tracks" aria-labelledby="tracks-title">
@@ -47,8 +48,9 @@ export default function TreelineRelease({ release }: { release: CatalogItem }) {
                   {track.platforms?.length ? <ListeningLinks destinations={track.platforms} title={track.title} className="tl-platforms" /> : track.duration ? <small>{track.duration}</small> : null}
                 </div>
               );
-            return <li key={track.slug}>{release.slug === "growth"
-              ? <PlayTrack slug={track.slug}>{row}</PlayTrack> : row}</li>;
+            return <li key={track.slug}>
+              <PlayTrack release={release.slug} slug={track.slug}>{row}</PlayTrack>
+            </li>;
           })}</ol>
         </section>
       </div>

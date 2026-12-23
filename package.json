@@ -9,7 +9,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "npx serve out",
-    "preview:growth": "npm run build && node --experimental-strip-types scripts/preview-growth.mjs",
+    "preview:catalog": "npm run build && node --experimental-strip-types scripts/preview-growth.mjs",
+    "preview:growth": "npm run preview:catalog",
+    "test:lossless": "node --experimental-strip-types scripts/check-lossless.mjs",
     "plays:local": "node --disable-warning=ExperimentalWarning scripts/play-counts.mjs",
     "test": "npm run build && node --experimental-strip-types --test tests/*.test.mjs",
     "lint": "eslint . --ignore-pattern out --ignore-pattern .next"

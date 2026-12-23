@@ -34,7 +34,7 @@ export default function Home() {
               <Link href={growthHref}>Full album notes <span aria-hidden="true">↗</span></Link>
             </div>
           </AlbumNotes>
-          <AlbumActions home />
+          <AlbumActions release={growth.slug} home />
           <Link className="album-lyrics" href={growthHref + "/#tracks"}><span>Read lyrics</span> <span aria-hidden="true">→</span></Link>
         </div>
       </section>
