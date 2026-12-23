@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { publicCatalog } from "../data/catalog.ts";
 import { saveBookmark, readBookmark, watchBookmark } from "../components/player/bookmark.ts";
-import { canDiscover, audioSource } from "../components/player/capabilities.ts";
+import { canDiscover, audioSource, playbackIssue } from "../components/player/capabilities.ts";
 import { buildLibrary, playerSongs, shareUrl } from "../components/player/library.ts";
 import { makeQueue, advance } from "../components/player/queue.ts";
 
@@ -118,8 +118,36 @@ test("native and managed sources require FLAC in MP4 and Web Crypto", () => {
   const unsupported = { isTypeSupported: () => false };
   const native = { crypto, MediaSource: supported, ManagedMediaSource: supported };
   assert.equal(audioSource(native).managed, false);
+  assert.equal(audioSource(native).mime, 'audio/mp4; codecs="flac"');
   assert.equal(audioSource({ ...native, MediaSource: unsupported }).managed, true);
   assert.equal(audioSource({ crypto, ManagedMediaSource: supported }).Source, supported);
   assert.equal(audioSource({ crypto, ManagedMediaSource: unsupported }), null);
   assert.equal(audioSource({ MediaSource: supported }), null);
+});
+
+test("iPhone probes and opens the registered FLAC type before any lowercase probe", () => {
+  const mime = 'audio/mp4; codecs="fLaC"';
+  const probes = [];
+  const safari = {
+    crypto: { subtle: {} },
+    ManagedMediaSource: {
+      isTypeSupported(type) {
+        probes.push(type);
+        return probes[0] === mime && type === mime;
+      },
+    },
+  };
+  const selected = { Source: safari.ManagedMediaSource, managed: true, mime };
+  assert.deepEqual(audioSource(safari), selected);
+  assert.deepEqual(probes, [mime]);
+  const native = { isTypeSupported: type => type !== mime };
+  assert.deepEqual(audioSource({ ...safari, MediaSource: native }), selected);
+  assert.deepEqual(probes, [mime, mime]);
+});
+
+test("unsupported phones distinguish missing streaming, codec, and secure context", () => {
+  const crypto = { subtle: {} };
+  assert.match(playbackIssue({}), /HTTPS/);
+  assert.match(playbackIssue({ crypto }), /iOS 17\.1/);
+  assert.match(playbackIssue({ crypto, ManagedMediaSource: { isTypeSupported: () => false } }), /FLAC in MP4/);
 });

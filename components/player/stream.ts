@@ -1,6 +1,6 @@
 import { reportPlay, watchPlayback, type Listen } from "./play-count";
 import { watchBookmark } from "./bookmark";
-import { audioSource, mime } from "./capabilities";
+import { audioSource } from "./capabilities";
 
 export type Recording = {
   slug: string;
@@ -18,7 +18,7 @@ export function clock(seconds: number) {
 // Only the active track gets a playback session. The original file is never
 // served. This deters casual saving, but a listener still has access to audio.
 export function openStream(audio: HTMLAudioElement, track: Recording, fail: () => void, all: boolean, listen: Listen) {
-  const { Source, managed } = audioSource(window)!;
+  const { Source, managed, mime } = audioSource(window)!;
   const source = new Source();
   // Safari requires this when ManagedMediaSource has no AirPlay alternative.
   if (managed) audio.disableRemotePlayback = true;

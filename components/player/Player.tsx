@@ -7,7 +7,7 @@ import { Icon } from "./Icons";
 import { PlayerBar } from "./PlayerBar";
 import { makeQueue, advance, type Queue } from "./queue";
 import { type Recording, clock, openStream } from "./stream";
-import { audioSource, canDiscover } from "./capabilities";
+import { audioSource, canDiscover, playbackIssue } from "./capabilities";
 import { buildLibrary, type Library, type Song, type Track } from "./library";
 import { readBookmark, saveBookmark, type SavedSong } from "./bookmark";
 import { newListen } from "./play-count";
@@ -57,7 +57,7 @@ export function PlayerProvider({ children, songs }: { children: ReactNode; songs
     const controller = new AbortController();
     async function discover() {
       if (!audioSource(window)) {
-        setIssue("This browser can’t play lossless audio here. Try desktop Chrome.");
+        setIssue(playbackIssue(window));
         return;
       }
       const response = await fetch("/__listen/catalog.json", { signal: controller.signal, cache: "no-store" });
