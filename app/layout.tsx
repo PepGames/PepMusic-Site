@@ -12,7 +12,7 @@ import "./library.css";
 import "./theme.css";
 
 // Run before first paint. The export includes this fixed script in each page's CSP.
-const firstTheme = `(()=>{let t;try{t=localStorage.getItem('pepmusic.theme')}catch{}document.documentElement.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'})()`;
+const firstTheme = `try{if(localStorage.getItem('pepmusic.theme')==='light')document.documentElement.dataset.theme='light'}catch{}`;
 
 const title = `PepMusic | ${growth.title} — ${growthDate}`;
 const description = `Read lyrics and credits for all ten songs on ${growth.title}, Pep’s new album ${growth.status === "upcoming" ? "coming" : "released"} ${growthDate}.`;
@@ -38,11 +38,11 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#e8f1ee" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#121313" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
     <head><script dangerouslySetInnerHTML={{ __html: firstTheme }} /></head>
     <body>
       <PlayerProvider songs={playerSongs(publicCatalog)}>

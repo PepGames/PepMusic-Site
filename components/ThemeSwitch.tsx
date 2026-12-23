@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 const key = "pepmusic.theme";
 
 export function ThemeSwitch() {
-  const [dark, setDark] = useState(false);
-  const preference = useRef<string | null>(null);
+  const [dark, setDark] = useState(true);
 
   function apply(isDark: boolean) {
     document.documentElement.dataset.theme = isDark ? "dark" : "light";
@@ -15,25 +14,18 @@ export function ThemeSwitch() {
   }
 
   useEffect(() => {
-    const system = matchMedia("(prefers-color-scheme: dark)");
-    function sync() {
-      try { preference.current = localStorage.getItem(key); } catch { /* Storage can be blocked. */ }
-      const value = preference.current;
-      apply(value === "light" || value === "dark" ? value === "dark" : system.matches);
+    function sync(event?: StorageEvent) {
+      if (event?.key && event.key !== key) return;
+      try { apply(localStorage.getItem(key) !== "light"); } catch { /* Keep this tab's theme. */ }
     }
     sync();
-    system.addEventListener("change", sync);
     window.addEventListener("storage", sync);
-    return () => {
-      system.removeEventListener("change", sync);
-      window.removeEventListener("storage", sync);
-    };
+    return () => window.removeEventListener("storage", sync);
   }, []);
 
   function toggle() {
-    preference.current = dark ? "light" : "dark";
     apply(!dark);
-    try { localStorage.setItem(key, preference.current); } catch { /* Use this tab only. */ }
+    try { localStorage.setItem(key, dark ? "light" : "dark"); } catch { /* Use this tab only. */ }
   }
 
   return <button type="button" className="theme-switch" aria-label="Dark mode" aria-pressed={dark}

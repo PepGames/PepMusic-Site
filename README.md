@@ -20,7 +20,7 @@ Music keeps the `/archive/` URL and shows the newest public year and release fir
 
 The homepage and Music both link to [All songs](http://127.0.0.1:4173/songs/). Search by song, release or guest. The list includes songs without recordings. Play all and Shuffle all use the available recordings in release order across the catalog. The player shares a permanent song page. May links to the bonus track on Lift Off. No playback credentials go in a shared URL.
 
-The header switch follows the device color scheme until a listener chooses light or dark. The browser stores that choice and one listening position locally. Resume, Start over and Clear saved position appear on the homepage and All songs on return. The player never starts on page load. Resuming a qualified stream keeps it counted. An unqualified stream needs five new seconds after a reload.
+PepMusic starts in dark mode unless the listener has selected light mode in the header. The browser stores that choice and one listening position locally. Resume, Start over and Clear saved position appear on the homepage and All songs on return. The player never starts on page load. Resuming a qualified stream keeps it counted. An unqualified stream needs five new seconds after a reload.
 
 The [local Videos page](http://127.0.0.1:4173/videos/) and corresponding lyric readers share the official music video IDs in `data/music-videos.ts`. The readers pair each video with its separate official audio upload from `data/catalog.ts`. When adding a video, verify the watch ID, duration and channel, match both public lyric and release slugs, and save the official thumbnail as `public/assets/videos/<track-slug>.jpg`. Update the video expectations in `tests/static-site.test.mjs`.
 

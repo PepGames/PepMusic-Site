@@ -121,7 +121,10 @@ test("private releases and retired aliases stay out of exported routes, assets a
 test("the header links to Music, Videos and Lyrics in order across the site", async () => {
   for (const path of ["index.html", "archive/index.html", "songs/index.html", "videos/index.html", "lyrics/index.html", "growth/index.html", "mistakes/index.html"]) {
     const page = await html(path);
-    assert.match(page.split("</head>")[0], /<script>[^<]*pepmusic\.theme[^<]*<\/script>/, path);
+    const head = page.split("</head>")[0];
+    assert.match(head, /<html\b[^>]*data-theme="dark"/, path);
+    assert.match(head, /<script>[^<]*pepmusic\.theme[^<]*<\/script>/, path);
+    assert.doesNotMatch(head, /prefers-color-scheme/, path);
     const nav = page.match(/<header\b[^>]*>[\s\S]*?<nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
     const links = Array.from(nav.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g),
       ([, href, label]) => [visibleText(label).trim(), href]);
