@@ -13,7 +13,7 @@ type BarProps = {
   current: Track;
   playing: boolean;
   loading: boolean;
-  error: boolean;
+  error: string;
   toggle: () => void;
   step: (direction: 1 | -1) => void;
   play: (queue: Queue) => void;
@@ -93,7 +93,7 @@ export function PlayerBar({ audio, queue, tracks, isAll, current, playing, loadi
   const bar = useRef<HTMLElement>(null);
   const { shuffle, repeat, position, order } = queue;
   const release = "/" + current.release + "/";
-  const status = error ? "Couldn’t play. Retry" : loading && playing ? "Loading…" :
+  const status = error ? "Retry · " + error : loading && playing ? "Loading…" :
     "Lossless · " + current.bits + "-bit / " + current.rate / 1000 + " kHz";
   useEffect(() => {
     const root = document.documentElement;

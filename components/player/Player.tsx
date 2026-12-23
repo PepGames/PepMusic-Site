@@ -47,7 +47,7 @@ export function PlayerProvider({ children, songs }: { children: ReactNode; songs
   const [queue, setQueue] = useState<Queue | null>(null);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
   const [finished, setFinished] = useState(false);
   const current = queue ? tracks[queue.order[queue.position]] : undefined;
 
@@ -83,7 +83,7 @@ export function PlayerProvider({ children, songs }: { children: ReactNode; songs
     setLoading(false);
   }
 
-  function failed() {
+  function failed(reason = "Playback") {
     const element = audio.current;
     // A failed seek can precede a bookmark write. If loading the replacement
     // source also fails, retain the target until metadata has arrived.
@@ -91,7 +91,7 @@ export function PlayerProvider({ children, songs }: { children: ReactNode; songs
       listen.current.offset = element.currentTime;
     }
     pause();
-    setError(true);
+    setError(reason);
   }
 
   function resume() {
@@ -113,7 +113,7 @@ export function PlayerProvider({ children, songs }: { children: ReactNode; songs
     setSaved(null);
     setRelease(album);
     setQueue(next);
-    setError(false);
+    setError("");
     setFinished(false);
     setLoading(true);
     dispose.current = openStream(element, track, failed, album === null, attempt);
