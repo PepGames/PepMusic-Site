@@ -11,6 +11,7 @@ import { audioSource, canDiscover } from "./capabilities";
 import { buildLibrary, type Library, type Song, type Track } from "./library";
 import { readBookmark, saveBookmark, type SavedSong } from "./bookmark";
 import { newListen } from "./play-count";
+import { isRehearsal } from "../rehearsal";
 
 type Player = {
   library: Library;
@@ -52,7 +53,7 @@ export function PlayerProvider({ children, songs }: { children: ReactNode; songs
 
   useEffect(() => {
     // Published builds have to opt in, and only the exact HTTPS origin may do so.
-    if (!canDiscover(location, process.env.NEXT_PUBLIC_PEPMUSIC_STREAMING)) return;
+    if (!canDiscover(location, process.env.NEXT_PUBLIC_PEPMUSIC_STREAMING) && !isRehearsal(location.origin)) return;
     const controller = new AbortController();
     async function discover() {
       if (!audioSource(window)) {

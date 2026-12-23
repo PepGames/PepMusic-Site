@@ -1,7 +1,7 @@
 export type Preview = { subject: string; text: string };
 export type Retry = "none" | "confirm" | "approved";
 
-type Submission = { message: object; token: string; local: boolean; retry: Retry };
+type Submission = { message: object; token: string; local: boolean; retry: Retry; rehearsal?: boolean };
 type Outcome =
   | { kind: "sent" }
   | { kind: "preview"; preview: Preview }
@@ -22,7 +22,7 @@ const failures: Record<number, string> = {
 // One request per deliberate submission. A client timeout can occur after mail
 // acceptance, so a transport failure cannot safely imply a rejected submission.
 export async function submitContact(
-  { message, token, local, retry }: Submission, request: typeof fetch = fetch,
+  { message, token, local, retry, rehearsal }: Submission, request: typeof fetch = fetch,
 ): Promise<Outcome> {
   if (retry === "confirm") return { kind: "unknown" };
   const controller = new AbortController();
@@ -30,7 +30,7 @@ export async function submitContact(
   try {
     const response = await request("/__contact/", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      credentials: "omit", cache: "no-store", redirect: "error", signal: controller.signal,
+      credentials: local && rehearsal ? "same-origin" : "omit", cache: "no-store", redirect: "error", signal: controller.signal,
       body: JSON.stringify({ message, token }),
     });
     if (failures[response.status]) return { kind: "rejected", error: failures[response.status] };
@@ -50,6 +50,6 @@ export async function submitContact(
     clearTimeout(timeout);
   }
   return local
-    ? { kind: "rejected", error: "Preview unavailable. Check the local server and try again." }
+    ? { kind: "rejected", error: rehearsal ? "Preview unavailable. Sign in again and retry." : "Preview unavailable. Check the local server and try again." }
     : { kind: "unknown" };
 }

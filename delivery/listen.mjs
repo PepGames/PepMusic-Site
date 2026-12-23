@@ -3,7 +3,6 @@
 import { playThresholdMs } from "../components/player/play-count.ts";
 import { recordingIndex, selectRecordings } from "./release.mjs";
 
-const site = "https://music.pepuniverse.com";
 const root = "/__listen/";
 const cookie = "__Host-pepListen";
 const lifetime = 6 * 60 * 60 * 1000;
@@ -33,11 +32,13 @@ function response(status, body = null, extra = {}) {
   } });
 }
 
-async function signer(secret, revision) {
+async function signer(secret, revision, site) {
   if (typeof secret !== "string" || !/^[a-f0-9]{64}$/i.test(secret)) throw new Error("Missing session secret");
   const key = await crypto.subtle.importKey("raw", encode.encode(secret),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
-  const input = (context, value) => encode.encode([revision, context, value].join(":"));
+  // Bind sessions and receipts to one host even if two environments happen
+  // to use the same revision and signing secret.
+  const input = (context, value) => encode.encode([site, revision, context, value].join(":"));
   return {
     async sign(context, value) {
       const mac = await crypto.subtle.sign("HMAC", key, input(context, value));
@@ -58,8 +59,7 @@ async function signer(secret, revision) {
 async function report(request, db, auth, session, now, visible) {
   // workerd can expose a zero-length POST as an empty stream. Require a
   // header-only report without assuming the stream itself is null.
-  if (request.headers.get("origin") !== site ||
-      (request.headers.get("content-length") ?? "0") !== "0" ||
+  if ((request.headers.get("content-length") ?? "0") !== "0" ||
       (request.body && !(await request.body.getReader().read()).done)) return response(403);
   const receipt = await auth.verify("play:" + session, request.headers.get("x-play-receipt"));
   if (!receipt) return response(403);
@@ -83,11 +83,12 @@ async function report(request, db, auth, session, now, visible) {
   }
 }
 
-async function serve(request, env) {
+async function serve(request, env, site) {
   const url = new URL(request.url);
   if (env.PEPMUSIC_ENABLED !== "1" || !url.pathname.startsWith(root) || url.search) return response(404);
   const headers = request.headers;
-  if (url.origin !== site || (headers.has("origin") && headers.get("origin") !== site) ||
+  const requireOrigin = request.method === "POST" || headers.has("origin");
+  if (url.origin !== site || (requireOrigin && headers.get("origin") !== site) ||
       headers.get("sec-fetch-site") !== "same-origin" || headers.get("sec-fetch-dest") !== "empty" ||
       !["same-origin", "cors"].includes(headers.get("sec-fetch-mode")) || headers.has("range")) return response(403);
 
@@ -97,7 +98,7 @@ async function serve(request, env) {
   if (typeof revision !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(revision)) return response(503);
 
   const now = Date.now();
-  const auth = await signer(env.SESSION_SECRET, revision);
+  const auth = await signer(env.SESSION_SECRET, revision, site);
   const token = headers.get("cookie")?.split(/;\s*/).find(pair => pair.startsWith(cookie + "="))?.slice(cookie.length + 1);
   const session = await auth.verify("session", token);
   const elapsed = now - Number(session?.split(".")[0]);
@@ -134,11 +135,19 @@ async function serve(request, env) {
   return response(200, object.body, extra);
 }
 
-const listener = {
-  async fetch(request, env) {
-    try { return await serve(request, env); }
-    catch { return response(503); }
-  },
-};
+// Set once from trusted configuration. Never derive the origin from a request.
+export function createListener(origin) {
+  const url = new URL(origin);
+  if (url.protocol !== "https:" || url.origin !== origin || url.port || url.hostname.length > 253 ||
+      url.hostname.split(".").some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) {
+    throw new TypeError("Expected one exact HTTPS origin");
+  }
+  return {
+    async fetch(request, env) {
+      try { return await serve(request, env, origin); }
+      catch { return response(503); }
+    },
+  };
+}
 
-export default listener;
+export default createListener("https://music.pepuniverse.com");

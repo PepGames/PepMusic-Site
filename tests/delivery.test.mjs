@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import worker from "../delivery/listen.mjs";
+import worker, { createListener } from "../delivery/listen.mjs";
 import { writeEncryptedCatalog } from "../scripts/encrypted-catalog.mjs";
 
 const schema = await readFile(new URL("../delivery/counts.sql", import.meta.url), "utf8");
@@ -32,7 +32,7 @@ function memoryD1(db) {
   };
 }
 
-async function setup(t) {
+async function setup(t, listener = worker, site = origin) {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   db.exec(schema);
@@ -53,17 +53,18 @@ async function setup(t) {
     },
     LIMITER: { limit: async () => ({ success: true }) },
   };
-  function request(path, headers = {}, body) {
+  function request(path, headers = {}, body, target = site) {
     const post = path === "play";
-    const req = new Request(origin + "/__listen/" + path, {
+    const req = new Request(target + "/__listen/" + path, {
       method: post ? "POST" : "GET",
       body,
       headers: {
         "Sec-Fetch-Site": "same-origin", "Sec-Fetch-Dest": "empty", "Sec-Fetch-Mode": "cors",
-        "CF-Connecting-IP": "192.0.2.1", ...(post && { Origin: origin }), ...headers,
+        "CF-Connecting-IP": "192.0.2.1", ...(post && { Origin: site }), ...headers,
       },
     });
-    return worker.fetch(req, env);
+    if (headers.Origin === null) req.headers.delete("Origin");
+    return listener.fetch(req, env);
   }
   async function session() {
     const response = await request("catalog.json");
@@ -75,6 +76,7 @@ async function setup(t) {
     assert.match(cookie, /;\s*SameSite=Strict\b/i);
     const headers = { Cookie: cookie.split(";")[0] };
     return {
+      cookie: headers.Cookie,
       catalog: await response.json(),
       get: path => request(path, headers),
       play: (receipt, extra, body) => request("play", { ...headers, "X-Play-Receipt": receipt, ...extra }, body),
@@ -113,6 +115,46 @@ test("catalog requests require a same-origin fetch and audio also requires a val
     const path = "growth/light/" + part;
     assert.equal((await request(path)).status, 403);
     assert.equal((await request(path, { Cookie: "__Host-pepListen=invalid" })).status, 403);
+  }
+});
+
+test("listeners require one canonical HTTPS origin without wildcard, credentials, port or path", () => {
+  for (const invalid of [
+    undefined, "", "*", "http://test.example", "https://*.example", "https://foo*.example",
+    "https://user@test.example", "https://test.example:8443", "https://test.example/",
+    "https://test.example/path", "https://test.example?query", "https://test.example#fragment",
+    "https://test..example", "https://test.example.", new URL(origin),
+  ]) assert.throws(() => createListener(invalid), TypeError);
+});
+
+test("production and rehearsal isolate origins, sessions and reports even with identical fixture secrets", async t => {
+  let now = Date.UTC(2026, 11, 24);
+  t.mock.method(Date, "now", () => now);
+  const rehearsal = "https://private-test.example.workers.dev";
+  const live = await setup(t);
+  const stage = await setup(t, createListener(rehearsal), rehearsal);
+  const first = await live.session();
+  const second = await stage.session();
+  const liveReceipt = (await first.get(light.slug + "/key")).headers.get("x-play-receipt");
+  const stageReceipt = (await second.get(light.slug + "/key")).headers.get("x-play-receipt");
+  now += 5000;
+  for (const [app, local, receipt, foreign, otherSite, otherReceipt] of [
+    [live, first, liveReceipt, second, rehearsal, stageReceipt],
+    [stage, second, stageReceipt, first, origin, liveReceipt],
+  ]) {
+    assert.equal((await app.request("catalog.json", {}, undefined, otherSite)).status, 403);
+    assert.equal((await app.request("catalog.json", { Origin: otherSite })).status, 403);
+    assert.equal((await app.request(light.slug + "/key", { Cookie: foreign.cookie })).status, 403);
+    for (const part of ["init", "0"]) {
+      const response = await local.get(light.slug + "/" + part);
+      assert.equal(response.status, 200);
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), app.objects.get("test/" + light.slug + "/" + part));
+    }
+    assert.equal((await local.play(receipt, { Origin: null })).status, 403);
+    assert.equal((await local.play(receipt, { Origin: otherSite })).status, 403);
+    assert.equal((await local.play(otherReceipt)).status, 403);
+    assert.equal((await local.play(receipt)).status, 204);
+    assert.equal(app.db.prepare("SELECT plays FROM play_counts").get().plays, 1);
   }
 });
 

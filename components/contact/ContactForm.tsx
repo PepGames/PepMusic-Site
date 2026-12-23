@@ -5,12 +5,14 @@ import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { limits, statements, validEmail, validPage } from "./wording";
 import { submitContact, type Preview, type Retry } from "./submit";
 import { Turnstile } from "./Turnstile";
+import { isRehearsal } from "../rehearsal";
 
 type Groups = Record<string, { slug: string; title: string }[]>;
 const siteKey = process.env.NEXT_PUBLIC_PEPMUSIC_CONTACT_SITE_KEY?.trim() ?? "";
 const subscribe = () => () => {};
 function mode() {
   if (location.hostname === "127.0.0.1") return "preview";
+  if (isRehearsal(location.origin)) return "rehearsal";
   if (siteKey && location.origin === "https://music.pepuniverse.com") return "live";
   return "off";
 }
@@ -67,7 +69,8 @@ function fieldsFor(form: HTMLFormElement, rights: boolean) {
 
 export function ContactForm({ groups }: { groups: Groups }) {
   const status = useSyncExternalStore(subscribe, mode, () => "pending");
-  const local = status === "preview";
+  const rehearsal = status === "rehearsal";
+  const local = status === "preview" || rehearsal;
   const live = status === "live";
   const [rights, setRights] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -103,7 +106,7 @@ export function ContactForm({ groups }: { groups: Groups }) {
     setBusy(true);
     setError("");
     try {
-      const outcome = await submitContact({ message, token, local, retry });
+      const outcome = await submitContact({ message, token, local, retry, rehearsal });
       if (outcome.kind === "unknown") {
         setRetry("confirm");
         return;
@@ -140,7 +143,8 @@ export function ContactForm({ groups }: { groups: Groups }) {
         if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.setCustomValidity("");
         setError("");
       }}>
-      <p>{local ? "Local preview only. No email will be sent." : "Send a question, feedback or a rights request."}</p>
+      <p>{rehearsal ? "Private preview. Use test details only. No email will be sent." :
+        local ? "Local preview only. No email will be sent." : "Send a question, feedback or a rights request."}</p>
       <fieldset disabled={busy || status === "pending"}>
         <label className="contact-check contact-kind">
           <input type="checkbox" checked={rights} aria-controls="rights-fields" onChange={event => {
@@ -187,7 +191,7 @@ export function ContactForm({ groups }: { groups: Groups }) {
     {result && <section className="contact-result">
       <h3 ref={heading} tabIndex={-1}>{result === "sent" ? "Message sent" : "Email preview"}</h3>
       {result === "sent" ? <p>Thank you. Your message was accepted for delivery to PepMusic.</p> : <>
-        <p>No email was sent. This preview stays on your device.</p>
+        <p>{rehearsal ? "No email was sent. This is a private test." : "No email was sent. This preview stays on your device."}</p>
         <h4>{result.subject}</h4>
         <div className="contact-copy">{result.text}</div>
       </>}
