@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
-import { protectPage } from "../scripts/static-csp.mjs";
+import { protectHeaders, protectPage } from "../scripts/static-csp.mjs";
 
+const turnstileOrigin = "https://challenges.cloudflare.com";
 const head = '<!DOCTYPE html><html><head><meta charSet="utf-8"/>';
 const end = "</body></html>";
 const meta = /<meta data-pepmusic-csp http-equiv="Content-Security-Policy" content="([^"]*)">/g;
@@ -17,13 +18,13 @@ test("per-page hashes preserve inline text, cover theme and hydration, and refre
   const flight = 'self.__next_f.push([1, "&amp; onclick=example"]);';
   const markup = head + '<script src="/_next/chunk.js"></script><script>' + theme +
     '</script></head><body><script>' + flight + "\r\n</script><script>" + theme + "</script>" + end;
-  const result = protectPage(markup);
+  const result = protectPage(markup, "");
   const [policy] = result.matchAll(meta);
   assert.equal(policy.index, head.length);
   assert.equal(policy[1], "script-src 'self' " + digest(theme) + " " + digest(flight + "\n") + "; script-src-attr 'none'");
   assert.equal(result.replace(meta, ""), markup);
-  assert.equal(protectPage(result), result);
-  const updated = protectPage(result.replace(flight, "render()"));
+  assert.equal(protectPage(result, ""), result);
+  const updated = protectPage(result.replace(flight, "render()"), "");
   assert.equal(Array.from(updated.matchAll(meta)).length, 1);
   assert.ok(updated.includes(digest("render()\n")));
   assert.ok(!updated.includes(digest(flight + "\n")));
@@ -31,8 +32,30 @@ test("per-page hashes preserve inline text, cover theme and hydration, and refre
 
 test("pages without inline scripts allow only local script sources", () => {
   const markup = head + '<script src="/app.js"></script></head><body>' + end;
-  const [policy] = protectPage(markup).matchAll(meta);
+  const [policy] = protectPage(markup, "").matchAll(meta);
   assert.equal(policy[1], "script-src 'self'; script-src-attr 'none'");
+});
+
+test("Turnstile is opt-in, reversible and leaves every existing script hash intact", async () => {
+  const markup = head + "<script>start()</script></head><body>" + end;
+  const clean = protectPage(markup, "");
+  const enabled = protectPage(clean, "test-site-key");
+  const [policy] = enabled.matchAll(meta);
+  assert.equal(policy[1], ["script-src 'self'", digest("start()"), turnstileOrigin].join(" ") + "; script-src-attr 'none'");
+  assert.equal(protectPage(enabled, "another-key"), enabled);
+  assert.equal(protectPage(enabled, "  "), clean);
+  assert.equal(enabled.replace(meta, ""), markup);
+  assert.throws(() => protectPage(head + '<script src="' + turnstileOrigin + '/api.js"></script></head></html>', "test"), /local script/);
+
+  const original = await readFile(new URL("../public/_headers", import.meta.url), "utf8");
+  assert.ok(!original.includes(turnstileOrigin));
+  const live = protectHeaders(original, "test-site-key");
+  assert.equal(live, original.replace(/(script-src [^;]+|frame-src [^;]+);/g, "$1 " + turnstileOrigin + ";"));
+  assert.equal(protectHeaders(live, "another-key"), live);
+  assert.equal(protectHeaders(live, ""), original);
+  assert.equal(protectHeaders(original, "  "), original);
+  assert.throws(() => protectHeaders(original.replace("frame-src", "other"), "test"), /Missing/);
+  assert.throws(() => protectHeaders(original.replace("frame-src", "script-src"), "test"), /Duplicate/);
 });
 
 test("unexpected markup fails the build instead of relaxing script permissions", () => {
@@ -49,6 +72,10 @@ test("unexpected markup fails the build instead of relaxing script permissions",
 
 test("every exported document enforces exactly its own script hashes before the first script", async () => {
   const root = new URL("../out/", import.meta.url);
+  const original = await readFile(new URL("../public/_headers", import.meta.url), "utf8");
+  const headers = await readFile(new URL("_headers", root), "utf8");
+  const enabled = Boolean(process.env.NEXT_PUBLIC_PEPMUSIC_CONTACT_SITE_KEY?.trim());
+  assert.equal(headers, enabled ? original.replace(/(script-src [^;]+|frame-src [^;]+);/g, "$1 " + turnstileOrigin + ";") : original);
   const files = (await readdir(root, { recursive: true })).filter(file => /\.html$/i.test(file));
   assert.ok(files.includes("index.html") && files.includes("404.html"));
   for (const file of files) {
@@ -63,6 +90,8 @@ test("every exported document enforces exactly its own script hashes before the 
       assert.ok(match.index > policy.index, file);
       if (!/\ssrc\s*=/i.test(match[1])) hashes.add(digest(match[2].replace(/\r\n?/g, "\n")));
     }
-    assert.equal(policy[1], ["script-src 'self'", ...hashes].join(" ") + "; script-src-attr 'none'", file);
+    const sources = ["script-src 'self'", ...hashes];
+    if (enabled) sources.push(turnstileOrigin);
+    assert.equal(policy[1], sources.join(" ") + "; script-src-attr 'none'", file);
   }
 });

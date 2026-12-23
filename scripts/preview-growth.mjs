@@ -3,6 +3,8 @@ import { randomBytes } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
+import { prepareMessage } from "../components/contact/message.ts";
+import { createContactPreview } from "./contact-preview.mjs";
 import { packCatalog } from "./pack-growth.mjs";
 import { parsePaused, writeEncryptedCatalog } from "./encrypted-catalog.mjs";
 import { openPlayCounts } from "./play-counts.mjs";
@@ -74,6 +76,7 @@ function loadExport() {
 }
 
 function preview(pages, audio, receipts) {
+  const contact = createContactPreview(endpoint, prepareMessage);
   return (req, res) => {
     const { host: authority, origin: source, cookie: cookies, "sec-fetch-site": site } = req.headers;
     res.setHeader("Cache-Control", "private, no-store");
@@ -81,6 +84,7 @@ function preview(pages, audio, receipts) {
     res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+    if (req.url === "/__contact/") return contact(req, res);
     const navigation = req.headers["sec-fetch-mode"] === "navigate" && req.headers["sec-fetch-dest"] === "document";
     if (authority !== endpoint.host || (source && source !== endpoint.origin) ||
         (site && site !== "same-origin" && site !== "none" && !navigation)) {

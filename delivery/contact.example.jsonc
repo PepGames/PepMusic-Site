@@ -1,0 +1,20 @@
+{
+  // Disabled staging template. No hostname or preview URL is exposed.
+  "name": "pepmusic-contact",
+  "main": "contact.mjs",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": {
+    "ENABLE_CONTACT": "0",
+    "CONTACT_FROM": ""
+  },
+  "send_email": [
+    { "name": "MAILER", "destination_address": "pepmusicuniverse@gmail.com" }
+  ],
+  "ratelimits": [
+    // Reserve a distinct namespace in the account before enabling.
+    { "name": "LIMITER", "namespace_id": "1046", "simple": { "limit": 5, "period": 60 } }
+  ]
+}

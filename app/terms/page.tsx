@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import { ContactForm } from "@/components/contact/ContactForm";
+import { playerSongs } from "@/components/player/library";
+import { publicCatalog } from "@/data/catalog";
+import "./contact.css";
 
 export const metadata: Metadata = {
   title: "Terms | PepMusic",
@@ -7,6 +11,10 @@ export const metadata: Metadata = {
 };
 
 export default function TermsPage() {
+  const groups: Record<string, { slug: string; title: string }[]> = {};
+  for (const song of playerSongs(publicCatalog)) {
+    (groups[song.single ? "Singles" : song.releaseTitle] ??= []).push({ slug: song.slug, title: song.title });
+  }
   return (
     <main><article className="legal-page section-shell">
       <p className="eyebrow">PEPMUSIC</p><h1>Terms</h1><p className="legal-updated">Last updated December 23, 2026</p>
@@ -16,8 +24,7 @@ export default function TermsPage() {
       <h2>No warranties</h2><p>The site is provided as available. PepMusic does not promise that every archival detail or external destination will remain complete or continuously available.</p>
       <section id="takedown" aria-labelledby="contact">
         <h2 id="contact">Contact</h2>
-        <p>Email <a href="mailto:pepmusicuniverse@gmail.com">pepmusicuniverse@gmail.com</a> with questions or feedback.</p>
-        <p>For takedown requests, include the page link, the work you represent, the rights involved and how to reach you.</p>
+        <ContactForm groups={groups} />
       </section>
     </article></main>
   );

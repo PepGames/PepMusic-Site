@@ -110,7 +110,9 @@ const pepLyricsCredit: Credit[] = [{ role: "Lyrics", name: "Pep" }];
 
 const growthReleaseDate = "2026-12-24";
 // Static exports never change on a timer. Only an explicit build can switch the copy.
-const growthReleaseFlag = process.env.PEPMUSIC_GROWTH_RELEASED ?? "0";
+// The isolated contact Worker also uses public song IDs. It has no Node environment.
+const releaseEnv = typeof process === "undefined" ? undefined : process.env;
+const growthReleaseFlag = releaseEnv?.PEPMUSIC_GROWTH_RELEASED ?? "0";
 if (growthReleaseFlag !== "0" && growthReleaseFlag !== "1") {
   throw new Error("PEPMUSIC_GROWTH_RELEASED must be 0 or 1.");
 }
@@ -513,7 +515,7 @@ function validateCatalog(items: CatalogItem[]) {
   if (errors.length) throw new Error(`Invalid PepMusic catalog:\n${errors.join("\n")}`);
 }
 
-addGrowthAudio(process.env.PEPMUSIC_GROWTH_YOUTUBE);
+addGrowthAudio(releaseEnv?.PEPMUSIC_GROWTH_YOUTUBE);
 validateCatalog(catalog);
 
 export const publicCatalog = catalog

@@ -477,8 +477,10 @@ test("privacy and terms cover local preferences, streaming and removal requests"
   const terms = await html("terms/index.html");
   assert.match(terms, /does not offer downloads/);
   assert.match(terms, /id="takedown"[\s\S]*?<h2 id="contact">Contact<\/h2>/);
-  assert.ok(terms.includes('href="mailto:pepmusicuniverse@gmail.com"'));
-  assert.match(terms, /For takedown requests/);
+  assert.match(privacy, /email providers help prevent spam/);
+  assert.match(terms, /I would like to issue a takedown/);
+  assert.match(terms, /action="\/__contact\/"/);
+  assert.doesNotMatch(terms, /mailto:|type="file"|pepmusicuniverse@gmail/i);
   assert.match(await html("index.html"), /href="\/terms\/#contact"[^>]*>Contact<\/a>/);
 });
 

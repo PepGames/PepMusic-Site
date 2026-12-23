@@ -1,0 +1,40 @@
+#contact, #contact-privacy, #takedown { scroll-margin-top: 1.75rem; }
+.contact-panel { max-width: 40rem; line-height: 1.5; }
+.contact-panel p, .contact-panel small { color: var(--muted); }
+.contact-panel small, .contact-privacy { display: block; font-size: .9rem; margin-top: .5rem; }
+.contact-privacy a { white-space: nowrap; }
+.contact-panel fieldset { border: none; padding: 0; margin: 0; min-width: 0; }
+.contact-panel h3, .contact-panel legend {
+  font: 400 1.65rem/1.2 var(--serif); letter-spacing: -.035em; padding: 0; margin: 1.65rem 0 0;
+}
+.contact-panel fieldset.contact-declarations { margin: 1.65rem 0; }
+.contact-panel label { font-weight: 600; display: block; margin-top: 1.1rem; }
+.contact-panel :is(input:not([type="checkbox"]), textarea, select) {
+  display: block; margin-top: .35rem; width: 100%; min-width: 0; min-height: 46px;
+  font: 400 1rem/1.4 var(--sans); border: 1px solid var(--muted); color: var(--ink);
+  border-radius: .4rem; padding: .7rem .8rem; background: color-mix(in srgb,var(--mist) 52%,var(--paper));
+}
+.contact-panel :is(input,textarea)::placeholder { color: var(--muted); opacity: 1; }
+.contact-panel textarea { resize: vertical; }
+.contact-panel label.contact-check {
+  display: flex; gap: .8rem; align-items: flex-start; min-height: 44px;
+  cursor: pointer; font-weight: 400;
+}
+.contact-panel label.contact-kind {
+  margin: 1.5rem 0 1rem; border-block: 1px solid var(--line); padding: 1rem 0; font-weight: 600;
+}
+.contact-panel input[type="checkbox"] { width: 21px; height: 21px; margin: 2px 0; flex: none; accent-color: var(--accent, var(--ink)); }
+.contact-pair { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(15rem,100%),1fr)); gap: 0 1rem; }
+.contact-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.25rem; }
+.contact-panel button {
+  cursor: pointer; font: 600 1rem/1.4 var(--sans); color: var(--paper); background: var(--accent,var(--ink));
+  border: 0; border-radius: 3rem; padding: .75rem 1.4rem; min-height: 46px;
+}
+.contact-panel button:disabled { background: var(--mist); color: var(--muted); cursor: not-allowed; text-decoration: none; }
+.contact-buttons button + button { background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: .22em; }
+.contact-panel [role="alert"] { padding-left: .75rem; border-left: 3px solid currentColor; color: var(--ink); margin-top: .8rem; }
+.contact-turnstile { margin-top: 1rem; }
+.contact-result { overflow-wrap: anywhere; }
+.contact-copy { white-space: pre-wrap; padding-block: 1rem; border-block: 1px solid var(--line); }
+.contact-result h3 { margin: 0 0 .75rem; scroll-margin: 2rem; }
+.contact-result h4 { margin: 1.4rem 0 .5rem; }

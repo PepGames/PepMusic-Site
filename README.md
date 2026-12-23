@@ -50,6 +50,21 @@ A stream counts once after five cumulative seconds of actual playback. Pausing, 
 
 The preview issues a random one-use code with the audio key. The server accepts that code from the local player after at least five seconds. It discards the code after use and caps pending codes at 512 with a six-hour lifetime. The database stores only the song identifier (such as `growth/light`), UTC day and play count. Failed reports, very long pauses and closing the page near the cutoff may miss a play. Playback takes priority. These counts are estimates for local listening tests.
 
+## Contact
+
+Run the catalog preview and open [Contact](http://127.0.0.1:4173/terms/#contact). The previous `#takedown` link still works. On loopback, Preview email posts JSON to the local server and shows the plain-text message. The local handler has no delivery binding, persistence or external verification. Use sample data. Clear removes the draft and preview. The static export alone does not deliver mail.
+
+Check both the ordinary form and the takedown checkbox. A takedown requires one catalog selection or Other Material with a PepMusic link. The server requires the name, represented party, original work, reason, signature and all three confirmations. It constructs the subject, canonical song link and declaration text. The general and takedown subjects allow separate inbox filters. Treat both queues as correspondence for human review. A declaration alone does not verify ownership. No message can disable a recording.
+
+The [delivery template](delivery/contact.example.jsonc) is intentionally separate from the audio Worker. Only the contact handler can send mail. Keep any real configuration and operational records in private Infrastructure. The following steps apply once a rollout is authorized.
+
+1. Verify the Gmail destination and approve a sending domain and fixed sender with [Cloudflare Email Service](https://developers.cloudflare.com/email-service/api/send-emails/workers-api/). Restrict [MAILER](https://developers.cloudflare.com/email-service/configuration/send-bindings/) to the same single recipient as `delivery/contact.mjs`. Use the validated visitor address only for Reply-To. Replying directly may expose your Gmail address.
+2. Reserve a contact-only rate limit namespace. The template starts at five attempts per minute per source address. Keep request bodies, tokens and addresses out of application logs. Give this Worker no database, storage or music bindings.
+3. Configure [Turnstile](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) for the music hostname. Store `TURNSTILE_SECRET` only as a Worker secret. Use action `contact`. Provide `NEXT_PUBLIC_PEPMUSIC_CONTACT_SITE_KEY` to the build shell so both Next and postbuild receive the public key. The static policy permits the widget only on enabled builds. The component mounts only on the exact public origin. Keep the local preview free of third-party verification.
+4. After approval, bind only `music.pepuniverse.com/__contact/*`, set the verified `CONTACT_FROM` and enable `ENABLE_CONTACT=1`. Verify acceptance, actual inbox delivery, replies, failures and retry with approved test messages. Never publish a form with unavailable delivery. For rollback, disable the Worker and restore the last functioning contact method.
+
+The Worker accepts only validated JSON up to 24 KiB. It does not process attachments, execute text, follow submitted links or return private details. Plain-text emails can still contain misleading claims or links. Inspect them cautiously. Run `node --experimental-strip-types --test tests/contact-*.test.mjs` after a build to check the preview, mail adapter, required fields and public export without sending anything.
+
 ## Growth launch
 
 The album is due December 24, 2026. The static site does not change on a timer.

@@ -5,10 +5,29 @@ import { fileURLToPath } from "node:url";
 import htmlParser from "next/dist/compiled/node-html-parser/index.js";
 
 const generatedPolicy = /^<meta data-pepmusic-csp http-equiv="Content-Security-Policy" content="[^"]*">/;
+const turnstileOrigin = "https://challenges.cloudflare.com";
+
+// Next can reach Terms without a document reload, so every entry point needs
+// the same permissions. Only the explicitly enabled contact form loads the API.
+export function protectHeaders(headers, siteKey = process.env.NEXT_PUBLIC_PEPMUSIC_CONTACT_SITE_KEY) {
+  const expected = new Set(["script-src", "frame-src"]);
+  const result = headers.replace(/^([ \t]*Content-Security-Policy:[ \t]*)(.+)$/gm, (_, prefix, policy) => {
+    const directives = policy.split(";").map(directive => {
+      const [name] = directive.trim().split(/\s+/);
+      if (name !== "script-src" && name !== "frame-src") return directive;
+      if (!expected.delete(name)) throw new Error("Duplicate HTTP CSP directive: " + name);
+      const base = directive.split(" ").filter(value => value !== turnstileOrigin).join(" ");
+      return siteKey?.trim() ? base + " " + turnstileOrigin : base;
+    });
+    return prefix + directives.join(";");
+  });
+  if (expected.size) throw new Error("Missing HTTP CSP directives in _headers");
+  return result;
+}
 
 // Only process trusted Next exports. Parse to inspect markup, but never reserialize:
 // the exact inline text (including whitespace) must match what the browser hashes.
-export function protectPage(html) {
+export function protectPage(html, siteKey = process.env.NEXT_PUBLIC_PEPMUSIC_CONTACT_SITE_KEY) {
   const document = htmlParser.parse(html);
   const charset = document.querySelector("head > meta[charset]");
   if (charset?.getAttribute("charset")?.toLowerCase() !== "utf-8" ||
@@ -39,8 +58,9 @@ export function protectPage(html) {
     sources.add("'sha256-" + digest + "'");
   }
 
-  // This second policy intersects with the shared HTTP policy in public/_headers.
+  // This second policy intersects with the shared HTTP policy in out/_headers.
   // Leave frame, style and other restrictions there. Only the hashes vary by page.
+  if (siteKey?.trim()) sources.add(turnstileOrigin);
   const policy = "script-src " + [...sources].join(" ") + "; script-src-attr 'none'";
   const meta = '<meta data-pepmusic-csp http-equiv="Content-Security-Policy" content="' + policy + '">';
   return html.slice(0, offset) + meta + html.slice(offset).replace(generatedPolicy, "");
@@ -49,6 +69,10 @@ export function protectPage(html) {
 async function protectExport(root) {
   const files = (await readdir(root, { recursive: true })).filter(file => /\.html$/i.test(file));
   if (!files.includes("index.html")) throw new Error("Missing exported home page");
+  const path = join(root, "_headers");
+  const headers = await readFile(path, "utf8");
+  const protectedHeaders = protectHeaders(headers);
+  if (protectedHeaders !== headers) await writeFile(path, protectedHeaders);
   for (const file of files) {
     const path = join(root, file);
     try {
