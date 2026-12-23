@@ -90,6 +90,68 @@
 .tl-reading .song-video-copy { display: grid; gap: .3rem; overflow-wrap: anywhere; font: 400 .9rem/1.4 var(--sans); }
 .tl-reading .song-video-copy strong { font: 400 clamp(1.3rem,2.5vw,2rem)/1.1 var(--serif); }
 .tl-reading .song-video-external { font: 600 .96rem/1.4 var(--sans); letter-spacing: normal; text-transform: none; }
+.song-media-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem clamp(.75rem, 1.3vw, 1.6rem);
+  container-type: inline-size;
+}
+.song-media-option { position: relative; border-bottom: 1px solid var(--line); }
+.song-media-pair button {
+  color: var(--ink);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: 600 .94rem/1.25 var(--sans);
+  cursor: pointer;
+}
+.song-media-option button { display: block; width: 100%; text-align: left; }
+.song-media-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16/9;
+  background: var(--release-wash);
+}
+.song-media-art img { object-fit: cover; }
+.song-media-art svg {
+  position: relative;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #0004;
+}
+.song-media-option button:is(:hover, :focus-visible, [aria-pressed="true"]) svg {
+  color: var(--paper);
+  background: var(--ink);
+}
+.song-media-label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-right: 44px;
+  overflow-wrap: anywhere;
+}
+.song-media-option .song-video-external {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 44px;
+  justify-content: flex-end;
+  color: var(--ink);
+}
+.song-media-option .platform-icon { width: 21px; height: 21px; }
+.song-media-option .song-video-external:hover { opacity: .7; }
+.song-media-player { grid-column: 1 / -1; }
+.song-media-player button {
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+@container (width < 20rem) {
+  .song-media-option button { font-size: .83rem; }
+  .song-media-art svg { width: 30px; height: 30px; }
+}
 .tl-reader-nav {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
   gap: 0 1.5rem; padding: .7rem var(--page-gutter); border-top: 1px solid var(--line);

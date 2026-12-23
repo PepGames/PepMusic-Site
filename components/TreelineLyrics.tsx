@@ -6,6 +6,7 @@ import { SongMedia } from "@/components/SongMedia";
 import { PlayTrack } from "@/components/player/Player";
 import { getReleaseNeighbors, getTrackNeighbors, type CatalogItem, type Track } from "@/data/catalog";
 import { readLyrics } from "@/data/lyrics";
+import { musicVideos } from "@/data/music-videos";
 
 type ReaderProps = { release: CatalogItem; track?: Track };
 
@@ -19,6 +20,7 @@ export default function TreelineLyrics({ release, track }: ReaderProps) {
   const date = song.releaseDate && new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" })
     .format(new Date(`${song.releaseDate}T00:00:00Z`));
   const upcoming = release.status === "upcoming";
+  const musicVideo = track && musicVideos.find(item => item.releaseSlug === release.slug && item.slug === track.slug);
 
   return (
     <main className="tl-lyric-reader" data-release={release.slug}>
@@ -39,7 +41,7 @@ export default function TreelineLyrics({ release, track }: ReaderProps) {
               {song.credits?.length ? <a href="#song-credits-title">Song credits</a> : null}
             </details>
           </header>
-          <SongMedia video={song.video} />
+          <SongMedia video={song.video} musicVideo={musicVideo} artwork={release.artwork} />
         </div>
         <div className="tl-reading-text">
           <Lyrics lyrics={readLyrics(song.lyricsFile)} title={`${song.title} lyrics`} />

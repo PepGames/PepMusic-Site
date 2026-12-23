@@ -13,7 +13,7 @@ export function AlbumNotes({ title, href, status, children }: Props) {
         event.preventDefault();
         dialog.current.showModal();
       }}>
-        <span className="album-status">{status}</span>
+        <span className="album-status"><strong>Featured</strong> · {status}</span>
         <span className="album-title">{title} <span aria-hidden="true">↗</span></span>
       </a>
       <dialog ref={dialog} aria-labelledby="album-name">

@@ -3,7 +3,11 @@ import { access, readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 
 const root = new URL("../out/", import.meta.url);
-const publicSlugs = ["growth", "lift-off", "the-descent", "two-halves-and-two-paths", "achievement", "mistakes", "gho5t", "fumble"];
+const publicTitles = {
+  growth: "Growth", "lift-off": "Lift Off", "the-descent": "The Descent", "two-halves-and-two-paths": "Two Halves and Two Paths",
+  achievement: "Achievement", mistakes: "Mistakes!", gho5t: "GHO5T", fumble: "Fumble",
+};
+const publicSlugs = Object.keys(publicTitles);
 const hiddenSlugs = ["done", "jaded", "gh05t", "fumble-remix", "work", "my-crew", "how-u-feel-snippet"];
 const growthTracks = ["light", "wambam", "timepiece", "tale-or-maid", "hml", "shoot-me-down", "had-enough", "luck", "much-to-lose", "goat"];
 const lyricRoutes = {
@@ -99,11 +103,22 @@ test("the header links to Music, Videos and Lyrics in order across the site", as
   }
 });
 
-test("homepage is catalog-driven and links every public release", async () => {
+test("homepage features Growth and links each release title and cover together", async () => {
   const page = await html("index.html");
   const main = page.match(/<main\b[\s\S]*?<\/main>/)?.[0] ?? "";
-  assert.match(main, /<a\b[^>]*href="\/archive\/"[^>]*>Music<\/a>/);
-  for (const slug of publicSlugs) assert.match(page, new RegExp(`href=["']/${slug}`));
+  const spotlight = main.match(/<div\b[^>]*class="album-spotlight"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? "";
+  const album = spotlight.match(/<a\b[^>]*href="\/growth\/?"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
+  assert.match(album, />\s*Featured\s*</);
+  assert.match(visibleText(album), /Growth/);
+  assert.doesNotMatch(main, /Featured EP|class="listening"|id="listen-title"/i);
+  const library = main.match(/<section\b[^>]*class="home-library"[^>]*>([\s\S]*?)<\/section>/)?.[1] ?? "";
+  assert.match(library, /<a\b[^>]*href="\/archive\/"[^>]*>Music<\/a>/);
+  for (const [slug, title] of Object.entries(publicTitles)) {
+    const link = library.match(new RegExp(`<a\\b[^>]*href="/${slug}/"[^>]*>([\\s\\S]*?)</a>`))?.[1] ?? "";
+    const [beforeCover, cover] = link.split(/(<img\b[^>]*>)/);
+    assert.equal(visibleText(beforeCover).trim(), title, `Expected ${title} above its cover`);
+    assert.ok(cover?.includes(`src="/assets/releases/${slug}/cover.webp"`), `Wrong or missing cover for ${title}`);
+  }
   assert.match(page, /PepUniverse/);
   assert.match(page, /PepMedia/);
   assert.match(page, /href=["']\/archive/);
@@ -156,6 +171,24 @@ test("official music videos have local posters, click-to-play buttons and matchi
     assert.ok(card.includes(`src="/${poster}"`), `Missing local poster for ${route}`);
     const image = await readFile(new URL(poster, root));
     assert.equal(image.toString("hex", 0, 3), "ffd8ff", `Expected a JPEG poster for ${route}`);
+  }
+  for (const [route] of [...albumLyrics, ...Object.entries(singleLyrics)]) {
+    const song = await html(`${route}/index.html`);
+    const main = song.match(/<main\b[\s\S]*?<\/main>/)?.[0] ?? "";
+    assert.doesNotMatch(song, /<iframe\b|youtube-nocookie\.com\/embed/, route);
+    const watchIds = Array.from(main.matchAll(/<a\b[^>]*href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]+)"/g), ([, id]) => id);
+    if (!videos[route]) {
+      assert.doesNotMatch(main, /\/assets\/videos\//, route);
+      assert.ok(watchIds.length <= 1 && !watchIds.some(id => Object.values(videos).includes(id)), `Unexpected music video on ${route}`);
+      continue;
+    }
+    assert.equal(watchIds.length, 2, `Expected audio and music video links on ${route}`);
+    assert.equal(watchIds[1], videos[route], `Wrong music video after the audio on ${route}`);
+    const buttons = Array.from(main.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g), ([button]) => button);
+    const audioButton = buttons.find(button => /official audio/i.test(button));
+    const poster = `src="/assets/videos/${route.split("/")[1]}.jpg"`;
+    const videoButton = buttons.find(button => button.includes(poster));
+    assert.ok(audioButton && videoButton && audioButton !== videoButton, `Expected separate audio and video buttons on ${route}`);
   }
 });
 

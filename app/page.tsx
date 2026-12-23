@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { AlbumNotes } from "@/components/AlbumNotes";
 import { AlbumActions } from "@/components/player/Player";
-import { growth, growthDate, publicCatalog, publicProjects } from "@/data/catalog";
+import { growth, growthDate, publicCatalog } from "@/data/catalog";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default function Home() {
-  const featured = publicProjects.find(release => release.slug === "two-halves-and-two-paths")!;
   const growthHref = "/" + growth.slug;
   const status = growth.status === "upcoming" ? `Coming ${growthDate}` : "New album";
   return (
@@ -35,17 +35,13 @@ export default function Home() {
           <Link className="album-lyrics" href={growthHref + "/#tracks"}><span>Read lyrics</span> <span aria-hidden="true">→</span></Link>
         </div>
       </section>
-      <section className="listening" aria-labelledby="listen-title">
-        <Link className="record" href={"/" + featured.slug} aria-label={"Explore " + featured.title}>
-          <img src={featured.artwork} alt="" width={66} height={66} />
-          <div><p>Featured EP</p><h2 id="listen-title">{featured.title}</h2></div>
-          <span className="record-arrow" aria-hidden="true">→</span>
-        </Link>
-      </section>
       <section className="home-library" id="music" aria-labelledby="library-title">
         <h2 id="library-title"><Link href="/archive">Music</Link></h2>
         <nav aria-labelledby="library-title">{publicCatalog.map(release => (
-          <Link href={"/" + release.slug} key={release.slug}>{release.title}</Link>
+          <Link href={"/" + release.slug} key={release.slug}>
+            <span>{release.title}</span>
+            <Image unoptimized src={release.artwork!} alt="" width={88} height={88} />
+          </Link>
         ))}</nav>
       </section>
     </main>

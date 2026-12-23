@@ -18,7 +18,7 @@ If Pep decides to restore any services, local commit `78d7f6e` contains the prev
 
 Music keeps the `/archive/` URL and shows the newest public year and release first, including upcoming releases. Year links such as `/archive/#2017` still select a specific year. Check both a direct visit and the return link from a release. Opening Music again should reset the year without interrupting playback.
 
-The [local Videos page](http://127.0.0.1:4173/videos/) uses the official music video IDs in `data/music-videos.ts`. The separate audio uploads on song pages use `data/catalog.ts`. When adding a video, verify the watch ID, duration and channel, match the public lyric and release slugs, and save the official thumbnail as `public/assets/videos/<track-slug>.jpg`. Update the video expectations in `tests/static-site.test.mjs`.
+The [local Videos page](http://127.0.0.1:4173/videos/) and corresponding lyric readers share the official music video IDs in `data/music-videos.ts`. The readers pair each video with its separate official audio upload from `data/catalog.ts`. When adding a video, verify the watch ID, duration and channel, match both public lyric and release slugs, and save the official thumbnail as `public/assets/videos/<track-slug>.jpg`. Update the video expectations in `tests/static-site.test.mjs`.
 
 Verify no YouTube connection occurs before a click. Play two videos in succession and check that only one iframe remains. Starting a video should pause PepMusic audio, and resuming the audio should close the video. The direct YouTube links are available if embedded playback fails.
 

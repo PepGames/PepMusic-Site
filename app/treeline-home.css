@@ -25,8 +25,8 @@ body:has(.treeline-home dialog[open]) { overflow: hidden; }
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(0deg, #092639e6, #09263999 19%, transparent 40%);
-  mask-image: linear-gradient(90deg, transparent 35%, #000 72%);
+  background: linear-gradient(0deg, #092639e6, #092639a6 max(13.5rem, 19%), transparent max(22rem, 40%));
+  mask-image: linear-gradient(90deg, transparent 35%, #000 61%);
 }
 .treeline-home .artist { align-self: center; grid-row: 1 / 3; padding: 0 0 5rem var(--page-gutter); }
 .treeline-home .by {
@@ -70,24 +70,7 @@ body:has(.treeline-home dialog[open]) { overflow: hidden; }
 .treeline-home .album-title { font: 400 clamp(2.5rem, 4.6vw, 5rem)/1.08 var(--serif); letter-spacing: -.06em; }
 .treeline-home .album-title span { display: inline-block; font: 400 .37em/1 var(--sans); vertical-align: .3em; letter-spacing: 0; }
 
-.treeline-home .listening {
-  display: flex;
-  min-height: 7.15rem;
-  padding: 1rem var(--page-gutter);
-}
-.treeline-home .record { display: flex; width: 100%; align-items: center; gap: clamp(.75rem, 1.5vw, 1.6rem); min-height: 44px; }
-.treeline-home .record-arrow { margin-left: auto; font-size: 1.5rem; }
-.treeline-home .record:hover { text-decoration: none; }
-.treeline-home .record img { width: 4.1rem; height: 4.1rem; object-fit: cover; }
-.treeline-home .record p, .treeline-home .notes > p { color: var(--muted); font-size: .84rem; }
-.treeline-home .record h2 {
-  font: 400 clamp(1.8rem, 2.5vw, 2.8rem)/1.12 var(--serif);
-  letter-spacing: -.045em;
-  text-wrap: balance;
-  text-decoration: underline .05em #71948e;
-  text-underline-offset: .13em;
-}
-.treeline-home .record:hover h2 { text-decoration-color: currentColor; }
+.treeline-home .notes > p { color: var(--muted); font-size: .84rem; }
 
 .treeline-home dialog {
   width: min(59rem, calc(100% - 2rem));
@@ -141,7 +124,7 @@ body:has(.treeline-home dialog[open]) { overflow: hidden; }
   border-top: 1px solid var(--line);
 }
 .treeline-home .home-library h2 {
-  margin-bottom: 1rem;
+  margin-bottom: 1.4rem;
   font: 400 clamp(1.8rem, 3vw, 3rem)/1.1 var(--serif);
   letter-spacing: -.05em;
 }
@@ -150,7 +133,6 @@ body:has(.treeline-home dialog[open]) { overflow: hidden; }
   align-items: center;
   gap: .4rem;
   min-height: 44px;
-  margin-right: clamp(.75rem, 2.3vw, 2.5rem);
   color: var(--ink);
   font-weight: 600;
   text-decoration: underline 1px var(--line);
@@ -158,6 +140,33 @@ body:has(.treeline-home dialog[open]) { overflow: hidden; }
 }
 .treeline-home .home-library a:hover { text-decoration-color: currentColor; }
 .treeline-home .home-library h2 a { font-weight: inherit; }
+.treeline-home .home-library nav {
+  display: grid;
+  grid-template-columns: repeat(8, auto);
+  justify-content: space-between;
+  align-items: end;
+  gap: 1.6rem 1rem;
+}
+.treeline-home .home-library nav a {
+  flex-direction: column;
+  gap: .9rem;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.treeline-home .home-library nav img {
+  width: clamp(4.25rem, 5.7vw, 5.5rem);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+@media (max-width: 66rem) {
+  .treeline-home .home-library nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 36rem) {
+  .treeline-home .home-library nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .treeline-home .home-library nav a { font-size: .95rem; gap: .65rem; }
+}
 
 @media (min-width: 65rem) and (min-aspect-ratio: 7/5) {
   .treeline-home .forest { left: 34%; }
@@ -173,24 +182,22 @@ body:has(.treeline-home dialog[open]) { overflow: hidden; }
   }
   .treeline-home .forest { inset: 0; }
   .treeline-home .forest img { object-position: 50% 48%; mask-image: linear-gradient(180deg, #0006, #000 38%); }
-  .treeline-home .landscape::after { background: linear-gradient(180deg, #d6e6e8ab, transparent 40%, transparent 57%, #0a263d9e 79%, #0a263de6); mask-image: none; }
+  .treeline-home .landscape::after {
+    background: linear-gradient(180deg, #d6e6e8ab, transparent 40%), linear-gradient(0deg, #0a263de6, #0a263da6 11.75rem, transparent 18rem);
+    mask-image: none;
+  }
   .treeline-home .artist { align-self: stretch; padding: 1.5rem var(--page-gutter) 0; }
   .treeline-home .by { margin-left: .1em; font-size: .98rem; }
   .treeline-home .signature { font-size: clamp(7.9rem, 33vw, 14rem); }
   .treeline-home .album-spotlight { align-self: end; margin: 1rem var(--page-gutter); }
   .treeline-home .album-status { font-size: .85rem; }
   .treeline-home .album-title { font-size: clamp(2.5rem, 11.5vw, 4rem); }
-  .treeline-home .listening { min-height: 6.45rem; }
-  .treeline-home .record img { width: 3rem; height: 3rem; }
-  .treeline-home .record p { font-size: .82rem; }
   .treeline-home .sheet { display: block; padding: 3.8rem 1.5rem 1rem; }
   .treeline-home .jacket { float: right; width: 26%; max-width: 6.4rem; margin: 0 0 .6rem .8rem; }
   .treeline-home .notes h3 { clear: both; }
 }
 @media (max-width: 24rem) {
   .treeline-home .notes ol { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; }
-  .treeline-home .record { gap: .5rem; }
-  .treeline-home .record img { width: 2.65rem; height: 2.65rem; }
 }
 @media (forced-colors: active) {
   .treeline-home :is(.album, .album-lyrics) { color: LinkText; text-shadow: none; background: Canvas; }
